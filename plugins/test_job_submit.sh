@@ -77,6 +77,14 @@ if [ ${#PATTERNS[@]} -eq 0 ]; then
 	exit 1
 fi
 
+# Print the value of a numeric setting such as "local maxargc=10" in job_submit.lua
+lua_setting() {
+	sed -En "s/^[[:space:]]*(local[[:space:]]+)?$1[[:space:]]*=[[:space:]]*([0-9]+).*/\2/p" "$LUA_FILE" | head -1
+}
+# Limits of the job script arguments in check_arg_list()
+MAXARGC=$(lua_setting maxargc)
+MAXARGLEN=$(lua_setting maxarglen)
+
 # Print "pattern numcores entirenode num_gpus" for a partition name (the first pattern which begins the name,
 # as in find_partition() in job_submit.lua), or return 1 if the partition is not listed in job_submit.lua
 pattern_of() {
@@ -438,6 +446,7 @@ echo
 echo "Selected partitions for the tests:"
 echo "  P_CPU=$P_CPU ($C_CPU cores)  P_WHOLE=$P_WHOLE ($C_WHOLE cores)  P_BIG=$P_BIG  P_BIGMEM=$P_BIGMEM ($C_BIGMEM cores)"
 echo "  P_GPU=$P_GPU  P_GPU2=$P_GPU2  GPU_TYPE=$GPU_TYPE"
+echo "Script argument limits in job_submit.lua: maxargc=${MAXARGC:-(not found)} maxarglen=${MAXARGLEN:-(not found)}"
 if [ -z "$P_GPU" ]; then
 	echo "  NOTE: No GPU partition is usable by account ${ACCOUNT:-default}, set ACCOUNT=... to test GPU partitions"
 fi
@@ -538,15 +547,31 @@ if have "Big-memory partition tests" P_BIGMEM; then
 fi
 
 section "6. Job name and script arguments"
-# check_arg_list() in job_submit.lua: argc counts the job script as well as its arguments,
-# so maxargc=10 arguments means argc <= 11.  The argument length is the sum of (length + 1) of
-# each argument, which must be <= maxarglen=1024, so a single argument may have 1023 characters.
 expect reject "Reserved job name MAINT" -p "$P_CPU" -n 1 -J MAINT
-expect accept "10 script arguments (argc=11)" -p "$P_CPU" -n 1 -- 1 2 3 4 5 6 7 8 9 10
-expect reject "11 script arguments (argc=12)" -p "$P_CPU" -n 1 -- 1 2 3 4 5 6 7 8 9 10 11
-expect accept "Script argument of 1023 characters (length=1024)" -p "$P_CPU" -n 1 -- "$(printf 'x%.0s' {1..1023})"
-expect reject "Script argument of 1024 characters (length=1025)" -p "$P_CPU" -n 1 -- "$(printf 'x%.0s' {1..1024})"
-expect reject "Script argument of 1100 characters (length=1101)" -p "$P_CPU" -n 1 -- "$(printf 'x%.0s' {1..1100})"
+# check_arg_list() in job_submit.lua: argc counts the job script as well as its arguments,
+# so maxargc arguments means argc <= maxargc+1.  The argument length is the sum of (length + 1) of
+# each argument, which must be <= maxarglen, so a single argument may have maxarglen-1 characters.
+if [ -n "$MAXARGC" ]; then
+	mapfile -t ARGS < <(seq 1 "$MAXARGC")
+	expect accept "$MAXARGC script arguments (argc=$((MAXARGC + 1)))" -p "$P_CPU" -n 1 -- "${ARGS[@]}"
+	ARGS+=("$((MAXARGC + 1))")
+	expect reject "$((MAXARGC + 1)) script arguments (argc=$((MAXARGC + 2)))" -p "$P_CPU" -n 1 -- "${ARGS[@]}"
+else
+	skip "Number of script arguments (maxargc not found in $LUA_FILE)"
+fi
+# Linux limits a single command line argument to 128 kB (MAX_ARG_STRLEN)
+if [ -n "$MAXARGLEN" ] && [ "$MAXARGLEN" -le 131072 ]; then
+	# A string of N characters "x"
+	xstring() { printf "%$1s" "" | tr ' ' x; }
+	expect accept "Script argument of $((MAXARGLEN - 1)) characters (length=$MAXARGLEN)" \
+		-p "$P_CPU" -n 1 -- "$(xstring $((MAXARGLEN - 1)))"
+	expect reject "Script argument of $MAXARGLEN characters (length=$((MAXARGLEN + 1)))" \
+		-p "$P_CPU" -n 1 -- "$(xstring "$MAXARGLEN")"
+elif [ -n "$MAXARGLEN" ]; then
+	skip "Length of script arguments (maxarglen=$MAXARGLEN exceeds the Linux limit of a single argument)"
+else
+	skip "Length of script arguments (maxarglen not found in $LUA_FILE)"
+fi
 
 section "7. Job modification"
 if have "Change partition" P_WHOLE; then
