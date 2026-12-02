@@ -6,6 +6,9 @@
 # For a running job, the steps still running are read with "sstat".
 # Exit codes: 0 OK, 1 usage, 2 job not found, 4 job is not running or ended.
 #
+# Please note: The sacct command needs to connect to slurmdbd,
+# so please verify the network and firewall settings.
+#
 # Author: Ole Holm Nielsen <Ole.H.Nielsen@fysik.dtu.dk>
 # Homepage: https://github.com/OleHolmNielsen/Slurm_tools/tree/master/jobs
 
