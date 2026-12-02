@@ -18,6 +18,8 @@ NOTES:
     part_list (input) List of pointer to partitions which this user is authorized to use.
     modify_uid (input) user ID initiating the request.
     See https://slurm.schedmd.com/job_submit_plugins.html#lua
+* This script is written for Lua 5.3.4 (as used by slurmctld) and also works with Lua 5.4.
+    Note that Lua 5.3 string.format("%d" or "%u") requires numbers with an integer value.
 
 ERROR NUMBERS:
 Error numbers are defined in the source file /usr/include/slurm/slurm_errno.h
@@ -25,8 +27,8 @@ Prior to Slurm 23.02 we have to define error symbols manually, see https://bugs.
 Only a few selected symbols ESLURM_* were exposed to the Lua script, but from Slurm 23.02 all the error codes are exposed.
 --]]
 
-badstring="BAD:"	-- This string is printed to slurmctld.log and can be grepped for
-userinfo=""
+local badstring="BAD:"	-- This string is printed to slurmctld.log and can be grepped for
+local userinfo=""		-- Set by get_userinfo() for each job
 --[[
 -- Prior to Slurm 23.02 we had to define these error codes:
 slurm.ESLURM_INVALID_PARTITION_NAME=2000
@@ -40,12 +42,12 @@ slurm.ESLURM_INVALID_GRES=2072
 --
 -- Define our website baseurl where user information pages are listed
 --
-baseurl="https://wiki.fysik.dtu.dk/Niflheim_users/Niflheim_Getting_Started/"
+local baseurl="https://wiki.fysik.dtu.dk/Niflheim_users/Niflheim_Getting_Started/"
 
 --
 -- Define our partitions and defaults
 --
-partitions = {
+local partitions = {
 	-- partition name (NOTE: a substring which begins the name), number of cores, entire node is 0/1, number of gpus
 	-- Multiple partitions can be lumped together, for example, xeon24, xeon24_512, xeon24_1024 as "xeon24"
 	{ partition="xeon24", numcores=24, entirenode=0, num_gpus=0 },
@@ -58,17 +60,28 @@ partitions = {
 	{ partition="h200", numcores=96, entirenode=0, num_gpus=4 }
 }
 -- We do not define the default_partition, so jobs MUST specify partition
--- default_partition="xeon24el8"	-- This partition will be set if none was requested
-default_nodes=1			-- Number of nodes if none was requested
-default_tasks=1			-- Number of tasks if none was requested
-interactive_max_time=240	-- Default maximum time in minutes for all interactive jobs
+local default_partition=nil	-- If set (e.g. "xeon24"), this partition is used when none was requested
+local default_nodes=1			-- Number of nodes if none was requested
+local default_tasks=1			-- Number of tasks if none was requested
+local interactive_max_time=240	-- Default maximum time in minutes for all interactive jobs
 
 --
 -- Define functions to be used
 --
 
+-- Return the entry in the "partitions" table whose name begins the partition name pname,
+-- or nil if the partition is not listed.
+local function find_partition (pname)
+	for i, p in ipairs(partitions) do
+		if string.find(pname, p.partition, 1, true) == 1 then
+			return p
+		end
+	end
+	return nil
+end
+
 -- Check for interactive jobs
-function check_interactive_job (job_desc, part_list, submit_uid, log_prefix)
+local function check_interactive_job (job_desc, part_list, submit_uid, log_prefix)
 	if job_desc.script == nil or job_desc.script == "" then
 		-- Job script is missing, so we assume that this is an interactive job
 		slurm.log_info("%s: user %s submitted an interactive job to partition(s) %s",
@@ -107,9 +120,9 @@ end
 
 -- Check for unspecified partition
 -- Policy: the partition MUST be specified by the job
-partitions_page="Our partitions are listed in " .. baseurl .. "#compute-node-partitions"
-script_error="ERROR: Please modify your batch job script"
-function check_partition_unspecified (job_desc, part_list, submit_uid, log_prefix)
+local partitions_page="Our partitions are listed in " .. baseurl .. "#compute-node-partitions"
+local script_error="ERROR: Please modify your batch job script"
+local function check_partition_unspecified (job_desc, part_list, submit_uid, log_prefix)
 	-- Informational web pages
 	local sbatch_msg="Please read the sbatch manual page about setting partitions with -p/--partition"
 	local support_msg="NOTICE: Please contact your local support people if you do not know how to use partitions"
@@ -136,28 +149,24 @@ end
 
 -- Sanity check of partition
 -- The above check_partition_unspecified should be called first
-function check_partition_name (job_desc, part_list, submit_uid, log_prefix)
-	-- Check if the partition name is valid (maybe sbatch already checked this)
-	-- Loop over partitions
-	for i, p in ipairs(partitions) do
-		if string.find(job_desc.partition,p.partition,1,true) == 1 then
-			-- partition name which begins with p.partition
-			return slurm.SUCCESS
+local function check_partition_name (job_desc, part_list, submit_uid, log_prefix)
+	-- Check if each requested partition name is valid (maybe sbatch already checked this)
+	-- Multiple partitions may be requested as a comma separated list (such as a,b,c)
+	for pjob in string.gmatch(job_desc.partition, "[^,]+") do
+		if find_partition(pjob) == nil then
+			slurm.log_info("%s: user %s %s Invalid partition %s specified",
+				log_prefix, userinfo, badstring, pjob)
+			slurm.log_user("ERROR: You have specified an invalid or unknown partition %s!", pjob)
+			slurm.log_user(partitions_page)
+			slurm.log_user(script_error)
+			return slurm.ESLURM_INVALID_PARTITION_NAME
 		end
 	end
-	-- No partition was matched
-	-- slurm.log_info("%s: user %s(%u) job_name=%s %s Invalid partition %s specified",
-		-- log_prefix, job_desc.user_name, submit_uid, job_desc.name, badstring, job_desc.partition)
-	slurm.log_info("%s: user %s %s Invalid partition %s specified",
-		log_prefix, userinfo, badstring, job_desc.partition)
-	slurm.log_user("ERROR: You have specified an invalid or unknown partition!")
-	slurm.log_user(partitions_page)
-	slurm.log_user(script_error)
-	return slurm.ESLURM_INVALID_PARTITION_NAME
+	return slurm.SUCCESS
 end
 
 -- Sanity check of partition modification
-function modify_partition (job_desc, job_ptr, part_list, modify_uid, log_prefix)
+local function modify_partition (job_desc, job_ptr, part_list, modify_uid, log_prefix)
 	if job_desc.partition == nil or job_desc.partition == job_ptr.partition then
 		-- The case where the modify request does not modify the partition name
 		return slurm.SUCCESS
@@ -171,14 +180,12 @@ end
 --    sbatch [OPTIONS(0)...] [ : [OPTIONS(N)...]] script(0) [args(0)...]
 -- Do not allow too long argument strings:
 -- Very long strings might potentially cause Slurm to crash due to a database issue!
-function check_arg_list (job_desc, part_list, submit_uid, log_prefix)
+local function check_arg_list (job_desc, part_list, submit_uid, log_prefix)
 	local maxargc=10	-- Maximum number of job script arguments
 	local maxarglen=1024	-- Maximum length of job script arguments, should be less than 1000000
 	if job_desc.argc == 1 then
 		return slurm.SUCCESS
 	elseif job_desc.argc > (maxargc+1) then
-		-- slurm.log_info("%s: user %s(%u) job_name=%s %s argc=%u is too large",
-			-- log_prefix, job_desc.user_name, submit_uid, job_desc.name, badstring, job_desc.argc)
 		slurm.log_info("%s: user %s %s argc=%u is too large",
 			log_prefix, userinfo, badstring, job_desc.argc)
 		slurm.log_user("ERROR: The number of script arguments %u is too large, maximum is %u",
@@ -194,8 +201,6 @@ function check_arg_list (job_desc, part_list, submit_uid, log_prefix)
 			end
 		end
 		if arglength > maxarglen then
-			-- slurm.log_info("%s: user %s(%u) job_name=%s %s argc=%u argv list length=%u",
-				-- log_prefix, job_desc.user_name, submit_uid, job_desc.name, badstring, job_desc.argc, arglength)
 			slurm.log_info("%s: user %s %s argc=%u argv list length=%u",
 				log_prefix, userinfo, badstring, job_desc.argc, arglength)
 			slurm.log_user("ERROR: The script argument list exceeds %u characters, length=%u",
@@ -208,32 +213,61 @@ function check_arg_list (job_desc, part_list, submit_uid, log_prefix)
 end
 
 -- Sanity check of number of nodes (default=slurm.NO_VAL)
-function check_num_nodes (job_desc, part_list, submit_uid, log_prefix)
-	local sbatch_msg="Please read the sbatch manual page about setting nodes with -N/--nodes"
-	if job_desc.min_nodes == slurm.NO_VAL and job_desc.max_nodes == slurm.NO_VAL then
-		slurm.log_user("WARNING: The number of nodes has not been specified!")
-		slurm.log_user(sbatch_msg)
-		if default_nodes ~= nil then
-			job_desc.min_nodes = default_nodes
-			job_desc.max_nodes = default_nodes
-			slurm.log_user("NOTICE: Setting default number of nodes min-max = %u-%u",
-				job_desc.min_nodes, job_desc.max_nodes)
-			return slurm.SUCCESS
-		else
-			-- slurm.log_info("%s: user %s(%u) job_name=%s %s No max_nodes specified, min=0x%x max=0x%x ntasks=0x%x",
-				-- log_prefix, job_desc.user_name, submit_uid, job_desc.name, badstring, job_desc.min_nodes, job_desc.max_nodes, job_desc.num_tasks)
-			slurm.log_info("%s: user %s %s No max_nodes specified, min=0x%x max=0x%x ntasks=0x%x",
-				log_prefix, userinfo, badstring, job_desc.min_nodes, job_desc.max_nodes, job_desc.num_tasks)
-			slurm.log_user(script_error)
-			return slurm.ESLURM_INVALID_NODE_COUNT
-		end
-	else
-		return slurm.SUCCESS
+-- Policy: If the job did not specify the number of nodes, we calculate the number of nodes
+-- needed for the job's CPUs (num_tasks * cpus_per_task) from the cores per node in the partition.
+-- If the number of tasks is unknown, default_nodes is used.
+local function check_num_nodes (job_desc, part_list, submit_uid, log_prefix)
+	if job_desc.min_nodes ~= slurm.NO_VAL or job_desc.max_nodes ~= slurm.NO_VAL then
+		return slurm.SUCCESS	-- The number of nodes was specified by the job
 	end
+	local sbatch_msg="Please read the sbatch manual page about setting nodes with -N/--nodes"
+	slurm.log_user("NOTICE: The number of nodes has not been specified.")
+	slurm.log_user(sbatch_msg)
+	local num_nodes = default_nodes
+	if job_desc.num_tasks ~= slurm.NO_VAL then
+		local cpus_per_task = 1		-- Default value
+		if job_desc.cpus_per_task ~= slurm.NO_VAL16 then
+			cpus_per_task = job_desc.cpus_per_task
+		end
+		local num_cpus = job_desc.num_tasks * cpus_per_task
+		-- Calculate the number of nodes in each of the (possibly multiple) requested partitions
+		local nodes_needed = nil
+		for pjob in string.gmatch(job_desc.partition, "[^,]+") do
+			local p = find_partition(pjob)
+			if p ~= nil then
+				local nodes = math.ceil(num_cpus / p.numcores)
+				if nodes_needed == nil then
+					nodes_needed = nodes
+				elseif nodes ~= nodes_needed then
+					-- The partitions have different numbers of cores per node, so we cannot choose
+					slurm.log_info("%s: user %s %s No nodes specified for %u CPUs in partitions %s",
+						log_prefix, userinfo, badstring, num_cpus, job_desc.partition)
+					slurm.log_user("ERROR: The partitions %s need different numbers of nodes for %u CPUs.",
+						job_desc.partition, num_cpus)
+					slurm.log_user("Please specify the number of nodes with -N/--nodes")
+					slurm.log_user(script_error)
+					return slurm.ESLURM_INVALID_NODE_COUNT
+				end
+			end
+		end
+		if nodes_needed ~= nil then
+			num_nodes = nodes_needed
+		end
+	end
+	if num_nodes == nil then
+		slurm.log_info("%s: user %s %s No max_nodes specified, min=0x%x max=0x%x ntasks=0x%x",
+			log_prefix, userinfo, badstring, job_desc.min_nodes, job_desc.max_nodes, job_desc.num_tasks)
+		slurm.log_user(script_error)
+		return slurm.ESLURM_INVALID_NODE_COUNT
+	end
+	job_desc.min_nodes = num_nodes
+	job_desc.max_nodes = num_nodes
+	slurm.log_user("NOTICE: Setting the number of nodes to %u", num_nodes)
+	return slurm.SUCCESS
 end
 
 -- Sanity check of modified number of nodes (default=slurm.NO_VAL)
-function modify_num_nodes (job_desc, job_ptr, part_list, modify_uid, log_prefix)
+local function modify_num_nodes (job_desc, job_ptr, part_list, modify_uid, log_prefix)
 	if job_desc.min_nodes == slurm.NO_VAL and job_desc.max_nodes == slurm.NO_VAL then
 		-- The case where the modify request does not modify the min_nodes or max_nodes
 		return slurm.SUCCESS
@@ -244,7 +278,7 @@ function modify_num_nodes (job_desc, job_ptr, part_list, modify_uid, log_prefix)
 end
 
 -- Sanity check of number of tasks (default num_tasks=slurm.NO_VAL)
-function check_num_tasks (job_desc, part_list, submit_uid, log_prefix)
+local function check_num_tasks (job_desc, part_list, submit_uid, log_prefix)
 	-- NOTE: From Slurm 23.02 job_desc.num_tasks may be undefined, see https://bugs.schedmd.com/show_bug.cgi?id=17564
 	-- In https://bugs.schedmd.com/show_bug.cgi?id=17564#c6 --ntasks-per-gpu currently causes num_tasks to be set (might change in the future)
 	local sbatch_msg="Please read the sbatch manual page about setting tasks with -n/--tasks or --ntasks-per-node or --ntasks-per-gpu"
@@ -279,7 +313,7 @@ function check_num_tasks (job_desc, part_list, submit_uid, log_prefix)
 end
 
 -- Sanity check of modified number of tasks (default num_tasks=slurm.NO_VAL)
-function modify_num_tasks (job_desc, job_ptr, part_list, modify_uid, log_prefix)
+local function modify_num_tasks (job_desc, job_ptr, part_list, modify_uid, log_prefix)
 	-- The cases where the modify request does not modify the num_tasks
 	if job_desc.num_tasks == slurm.NO_VAL then
 		return slurm.SUCCESS
@@ -294,7 +328,7 @@ end
 
 
 --Forbid the use of jobname="MAINT"
-function forbid_reserved_name (job_desc, part_list, submit_uid, log_prefix)
+local function forbid_reserved_name (job_desc, part_list, submit_uid, log_prefix)
 	local reserved="MAINT"
 	if job_desc.name ~= nil and job_desc.name == reserved then
 		slurm.log_info("%s: user %s %s JobName=%s reserved",
@@ -308,14 +342,14 @@ function forbid_reserved_name (job_desc, part_list, submit_uid, log_prefix)
 end
 
 -- Check usage of big-memory nodes using --mem=xxx etc.
-function check_big_memory (job_desc, part_list, submit_uid, log_prefix)
+local function check_big_memory (job_desc, part_list, submit_uid, log_prefix)
 	-- Policy: Define acceptable lower limits on memory on a 4 TB node (32 cores)
 	local min_mem_per_node = 700000
 	local cores_per_node = 32
 	local min_mem_per_cpu = min_mem_per_node / cores_per_node
 	local usage_page=baseurl .. "#usage-of-big-memory-nodes"
 	-- This check only applies to xeon32* partitions (return otherwise)
-	if string.find(job_desc.partition,"xeon32") == nil then
+	if string.find(job_desc.partition, "xeon32", 1, true) == nil then
 		return slurm.SUCCESS
 	end
 	if job_desc.min_mem_per_node == nil and job_desc.min_mem_per_cpu == nil then
@@ -346,17 +380,25 @@ function check_big_memory (job_desc, part_list, submit_uid, log_prefix)
 end
 
 -- Forbid unlimited memory using --mem=0 etc.
-function forbid_memory_eq_0 (job_desc, part_list, submit_uid, log_prefix)
+local function forbid_memory_eq_0 (job_desc, part_list, submit_uid, log_prefix)
 	local checklist = {
 		{ name="--mem",		value=job_desc.min_mem_per_node },
-		{ name="--mem-per-cpu",	value=job_desc.min_mem_per_cpu },
-		{ name="--mem-per-gpu",	value=job_desc.min_mem_per_gpu }
+		{ name="--mem-per-cpu",	value=job_desc.min_mem_per_cpu }
 	}
+	-- There is no job_desc.min_mem_per_gpu field: --mem-per-gpu=N is stored in
+	-- job_desc.mem_per_tres as a string such as "gres/gpu:N"
+	if job_desc.mem_per_tres ~= nil then
+		for item in string.gmatch(job_desc.mem_per_tres, "[^,]+") do
+			if string.find(item, "gpu", 1, true) and string.find(item, ":0$") then
+				table.insert(checklist, { name="--mem-per-gpu", value=0 })
+			end
+		end
+	end
 	for i, check in ipairs(checklist) do
 		if check.value ~= nil and check.value == 0 then
 			slurm.log_info("%s: user %s %s Memory %s=0 is not allowed",
 				log_prefix, userinfo, badstring, check.name)
-			slurm.log_user("Specifing ALL memory with %s=0 is not allowed", check.name)
+			slurm.log_user("Specifying ALL memory with %s=0 is not allowed", check.name)
 			slurm.log_user(script_error)
 			return slurm.ESLURM_INVALID_TASK_MEMORY
 		end
@@ -367,131 +409,113 @@ end
 -- Check the match of number of CPUs and tasks
 -- Policy: We require the use of entire nodes for some partitions (xeon40 etc.)
 -- as defined by "entirenode" in the "partitions" table.
-function check_cpus_tasks (job_desc, part_list, submit_uid, log_prefix)
+local function check_cpus_tasks (job_desc, part_list, submit_uid, log_prefix)
 	local cpus_per_task = 1		-- Default value
 	-- Informational web page
 	local cpucores_page="See " .. baseurl .. "#usage-of-multi-cpu-nodes"
 	if job_desc.cpus_per_task ~= slurm.NO_VAL16 then
 		cpus_per_task = job_desc.cpus_per_task		-- Value has been specified by job script
 	end
-	local num_cpus = 0
-	local num_gpus = 0
-	-- Loop over partitions
-	for i, p in ipairs(partitions) do
-		if string.find(job_desc.partition,p.partition,1,true) == 1 then
-			-- partition name which begins with p.partition
-			if p.entirenode > 0 or job_desc.max_nodes > 1 then
-				-- Multi-node jobs must use entire nodes
- 				num_cpus = job_desc.max_nodes * p.numcores
-			else
-				-- Submitting to 1 partial node is OK for these partitions
- 				num_cpus = job_desc.num_tasks * cpus_per_task
-			end
-			num_gpus = p.num_gpus	-- Number of GPUs in this partition
-			break	-- no more partitions to check
-		end
+	-- max_nodes may be unset if only min_nodes was given
+	local num_nodes = job_desc.max_nodes
+	if num_nodes == slurm.NO_VAL then
+		num_nodes = job_desc.min_nodes
 	end
-	-- Submitting to partial nodes would be OK in case of any unlisted partitions
-	-- Warning: Any UNLISTED partition (if it really exists) may be added to the "partitions" list above!
-	if num_cpus == 0 then
- 		num_cpus = job_desc.num_tasks
-		-- slurm.log_info("%s: WARNING: user %s(%u) job_name=%s for %u nodes in AN UNLISTED partition=%s %s num_tasks=%u cpus_per_task=%u",
-			-- log_prefix, job_desc.user_name, submit_uid, job_desc.name, job_desc.max_nodes, job_desc.partition, badstring, job_desc.num_tasks, cpus_per_task)
-		slurm.log_info("%s: WARNING: user %s for %u nodes in AN UNLISTED partition=%s %s num_tasks=%u cpus_per_task=%u",
-			log_prefix, userinfo, job_desc.max_nodes, job_desc.partition, badstring, job_desc.num_tasks, cpus_per_task)
-	end
-	-- Note: Maybe we can use total_cpus or max_cpus_per_node here?
-	-- The check below is only for non-GPU-nodes /OHN, 11-Oct-2024, requested by user mohsa
-	if num_gpus == 0 and num_cpus ~= job_desc.num_tasks * cpus_per_task then
-		-- Log this job to slurmctld.log:
-		-- slurm.log_info("%s: user %s(%u) job_name=%s for %u nodes in partition %s %s num_tasks=%u cpus_per_task=%u",
-			-- log_prefix, job_desc.user_name, submit_uid, job_desc.name, job_desc.max_nodes, job_desc.partition, badstring, job_desc.num_tasks, cpus_per_task)
-		slurm.log_info("%s: user %s for %u nodes in partition %s %s num_tasks=%u cpus_per_task=%u",
-			log_prefix, userinfo, job_desc.max_nodes, job_desc.partition, badstring, job_desc.num_tasks, cpus_per_task)
-		-- Message to the user:
-		slurm.log_user("NOTICE: Jobs for %u nodes in partition %s must use entire nodes!", job_desc.max_nodes, job_desc.partition)
-		slurm.log_user(cpucores_page)
-		slurm.log_user("This job requests %u cpus but only runs %u tasks and %u cpus_per_task.", num_cpus, job_desc.num_tasks, cpus_per_task)
-		slurm.log_user(script_error)
-		return slurm.ESLURM_BAD_TASK_COUNT
-	else
-		return slurm.SUCCESS
-	end
-end
-
--- Check if GPU partitions are used correctly
-function check_gpus (job_desc, part_list, submit_uid, log_prefix)
-	-- Loop over partitions
-	for i, p in ipairs(partitions) do
-		if p.num_gpus > 0 then
-			-- Code adapted from https://lists.schedmd.com/pipermail/slurm-users/2020-December/006459.html
-			if string.find(job_desc.partition,p.partition,1,true) == 1 then
-				-- partition name begins with p.partition
-				if job_desc.gres == nil then
-						-- No GRES specified 
-						slurm.log_info("%s: user %s %s No GRES specified for GPU partition %s",
-							log_prefix, userinfo, badstring, job_desc.partition)
-						slurm.log_user("No GRES was specified, GRES must be 1 or more GPUs in partition %s",
-							job_desc.partition)
-						slurm.log_user(script_error)
-						return slurm.ESLURM_INVALID_GRES
-				elseif job_desc.gres ~= nil then
-					if string.find(job_desc.gres, "gpu") then
-						-- Get number of GPUs specified
-						local numgpu = string.match(job_desc.gres, ":%d+$")
-					else
-						-- GRES specified but no "gpu" was given
-						slurm.log_info("%s: user %s %s No GPUs specified in GRES for GPU partition %s",
-							log_prefix, userinfo, badstring, job_desc.partition)
-						slurm.log_user("No GPU GRES was specified, GRES must be 1 or more GPUs in partition %s",
-							job_desc.partition)
-						slurm.log_user(script_error)
-						return slurm.ESLURM_INVALID_GRES
-					end
-					if numgpu ~= nil then
-						numgpu = numgpu:gsub(':', '')
-						if tonumber(numgpu) < 1 then
-							-- Alert on invalid gpu count - eg: gpu:0 , gpu:p100:0
-							slurm.log_info("%s: user %s %s Invalid GPU count specified in GRES",
-								log_prefix, userinfo, badstring)
-							slurm.log_user("Invalid GPU count specified in GRES, must be greater than 0")
-							slurm.log_user(script_error)
-							return slurm.ESLURM_INVALID_GRES
-						end
-					end
-				--Alternative use of gpus in newer versions of slurm
-				elseif job_desc.tres_per_node == nil and job_desc.tres_per_socket == nil and job_desc.tres_per_task == nil then
-					slurm.log_info("%s: user %s %s No GPUs requested for GPU partition %s",
-						log_prefix, userinfo, badstring, job_desc.partition)
-					slurm.log_user("You tried submitting to a GPU partition, but you did not request any GPU with GRES or GPUS")
-					slurm.log_user(script_error)
-					return slurm.ESLURM_INVALID_GRES
-				elseif job_desc.num_tasks == slurm.NO_VAL then
-					slurm.log_user("--gpus-per-task option requires --tasks specification")
-					slurm.log_user(script_error)
-					return slurm.ESLURM_BAD_TASK_COUNT
-				end
-				break	-- no more partitions to check
+	local requested_cpus = job_desc.num_tasks * cpus_per_task
+	-- Loop over the (possibly multiple) partitions requested by the job:
+	-- the job must satisfy the policy in every partition where it might run
+	for pjob in string.gmatch(job_desc.partition, "[^,]+") do
+		local p = find_partition(pjob)
+		-- The check is only for non-GPU-nodes /OHN, 11-Oct-2024
+		-- Submitting to 1 partial node is OK unless the partition has entirenode=1.
+		-- Multi-node jobs must always use entire nodes.
+		if p ~= nil and p.num_gpus == 0 and (p.entirenode > 0 or num_nodes > 1) then
+			local node_cpus = num_nodes * p.numcores
+			if requested_cpus ~= node_cpus then
+				-- Log this job to slurmctld.log:
+				slurm.log_info("%s: user %s for %u nodes in partition %s %s num_tasks=%u cpus_per_task=%u",
+					log_prefix, userinfo, num_nodes, pjob, badstring, job_desc.num_tasks, cpus_per_task)
+				-- Message to the user:
+				slurm.log_user("NOTICE: Jobs for %u nodes in partition %s must use entire nodes!", num_nodes, pjob)
+				slurm.log_user(cpucores_page)
+				slurm.log_user("The %u nodes have %u CPU cores, but this job requests %u tasks with %u cpus_per_task = %u CPUs.",
+					num_nodes, node_cpus, job_desc.num_tasks, cpus_per_task, requested_cpus)
+				slurm.log_user(script_error)
+				return slurm.ESLURM_BAD_TASK_COUNT
 			end
 		end
 	end
 	return slurm.SUCCESS
 end
 
-
--- Sets a global string "userinfo" containing user, account and job information for this job
-function get_userinfo (job_desc, part_list, submit_uid)
-	if job_desc.account ~= nil then
-		userinfo = string.format("%s(UID=%u) account=%s job_name=%s",
-			job_desc.user_name, submit_uid, job_desc.account, job_desc.name)
-	elseif job_desc.name ~= nil then
-		-- The job's account is the user's default account
-		userinfo = string.format("%s(UID=%u) job_name=%s",
-			job_desc.user_name, submit_uid, job_desc.name)
-	elseif submit_uid ~= nil then
-		userinfo = string.format("%s(UID=%u) job_name=(nil)",
-			job_desc.user_name, submit_uid)
+-- Return the number of GPUs in a TRES string, or nil if no GPUs are requested.
+-- Examples: "gres/gpu:2" -> 2, "gres/gpu:a100:2,gres/tmp:100" -> 2, "gres/gpu" -> 1, "gres/gpu:0" -> 0
+local function gpus_in_tres (tres)
+	if tres == nil then
+		return nil
 	end
+	local numgpu = nil
+	for item in string.gmatch(tres, "[^,]+") do
+		if string.find(item, "gpu", 1, true) then
+			numgpu = tonumber(string.match(item, ":(%d+)$")) or 1	-- No count means 1 GPU
+		end
+	end
+	return numgpu
+end
+
+-- Check if GPU and CPU partitions are used correctly:
+-- Jobs in GPU partitions must request 1 or more GPUs, and jobs in CPU partitions must not request GPUs.
+-- GPUs may be requested by --gres=gpu:N or --gpus-per-node (tres_per_node), --gpus (tres_per_job),
+-- --gpus-per-socket (tres_per_socket) or --gpus-per-task (tres_per_task)
+local function check_gpus (job_desc, part_list, submit_uid, log_prefix)
+	-- Look for GPUs in all of the TRES request fields
+	local gpus_requested = false
+	for i, field in ipairs({ "tres_per_job", "tres_per_node", "tres_per_socket", "tres_per_task" }) do
+		local numgpu = gpus_in_tres(job_desc[field])
+		if numgpu ~= nil then
+			if numgpu < 1 then
+				-- Alert on invalid gpu count - eg: gpu:0 , gpu:p100:0
+				slurm.log_info("%s: user %s %s Invalid GPU count specified in %s=%s",
+					log_prefix, userinfo, badstring, field, job_desc[field])
+				slurm.log_user("Invalid GPU count specified, must be greater than 0")
+				slurm.log_user(script_error)
+				return slurm.ESLURM_INVALID_GRES
+			end
+			gpus_requested = true
+		end
+	end
+	-- Check each of the (possibly multiple) requested partitions
+	for pjob in string.gmatch(job_desc.partition, "[^,]+") do
+		local p = find_partition(pjob)
+		if p ~= nil and p.num_gpus > 0 and not gpus_requested then
+			slurm.log_info("%s: user %s %s No GPUs requested for GPU partition %s",
+				log_prefix, userinfo, badstring, pjob)
+			slurm.log_user("You submitted to the GPU partition %s, but you did not request any GPUs", pjob)
+			slurm.log_user("Please request 1 or more GPUs with --gres=gpu:N or one of the --gpus* options")
+			slurm.log_user(script_error)
+			return slurm.ESLURM_INVALID_GRES
+		elseif p ~= nil and p.num_gpus == 0 and gpus_requested then
+			slurm.log_info("%s: user %s %s GPUs requested for CPU partition %s",
+				log_prefix, userinfo, badstring, pjob)
+			slurm.log_user("You requested GPUs, but the partition %s has no GPUs", pjob)
+			slurm.log_user(partitions_page)
+			slurm.log_user(script_error)
+			return slurm.ESLURM_INVALID_GRES
+		end
+	end
+	return slurm.SUCCESS
+end
+
+
+-- Sets the string "userinfo" containing user, account and job information for this job
+-- (a fresh value for every job, so that information from a previous job is never reused)
+local function get_userinfo (job_desc, part_list, submit_uid)
+	userinfo = string.format("%s(UID=%s)", tostring(job_desc.user_name), tostring(submit_uid))
+	if job_desc.account ~= nil then
+		-- Otherwise the job's account is the user's default account
+		userinfo = userinfo .. " account=" .. job_desc.account
+	end
+	userinfo = userinfo .. " job_name=" .. tostring(job_desc.name)
 	return slurm.SUCCESS
 end
 
@@ -507,17 +531,17 @@ function slurm_job_submit(job_desc, part_list, submit_uid)
 	if submit_uid == 0 then
 		return slurm.SUCCESS
 	end
-	get_userinfo(job_desc, part_list, submit_uid) 
+	get_userinfo(job_desc, part_list, submit_uid)
 
 	-- Loop over the function list
 	-- We will call these functions in the order listed
-	local functionlist = { check_arg_list, forbid_reserved_name, check_partition_unspecified, check_partition_name, 
+	local functionlist = { check_arg_list, forbid_reserved_name, check_partition_unspecified, check_partition_name,
 		check_interactive_job, check_big_memory,
 		check_num_nodes, check_num_tasks, forbid_memory_eq_0, check_cpus_tasks, check_gpus }
 
 	local check = slurm.SUCCESS
 	for i, func in ipairs(functionlist) do
-		check = func(job_desc, part_list, submit_uid, log_prefix) 
+		check = func(job_desc, part_list, submit_uid, log_prefix)
 		if check ~= slurm.SUCCESS then
 			return check
 		end
@@ -534,13 +558,13 @@ function slurm_job_modify(job_desc, job_ptr, part_list, modify_uid)
 	-- modify_uid (input) user ID initiating the request.
 	local log_prefix = 'slurm_job_modify'
 
-	--Don't block/modify any update from root 
+	--Don't block/modify any update from root
 	if modify_uid == nil then
 		return slurm.ESLURM_USER_ID_MISSING
 	elseif modify_uid == 0 then
 		return slurm.SUCCESS
 	end
-	get_userinfo(job_desc, part_list, modify_uid) 
+	get_userinfo(job_desc, part_list, modify_uid)
 
 	-- Loop over the function list no. 1 for checking job_desc
 	-- We will call these functions in the order listed
@@ -550,16 +574,15 @@ function slurm_job_modify(job_desc, job_ptr, part_list, modify_uid)
 	-- Warning: Calling log_user() from slurm_job_modify() fails when using Slurm < 23.02
 	-- See https://bugs.schedmd.com/show_bug.cgi?id=14539
 	for i, func in ipairs(functionlist1) do
-		check = func(job_desc, modify_uid, log_prefix) 
+		check = func(job_desc, part_list, modify_uid, log_prefix)
 		if check ~= slurm.SUCCESS then
 			return check
 		end
 	end
 	-- Loop over the function list no. 2 for checking job_desc as well as job_ptr
-	-- local functionlist2 = { modify_partition, modify_num_nodes, modify_num_tasks }
 	local functionlist2 = { modify_partition, modify_num_nodes, modify_num_tasks }
 	for i, func in ipairs(functionlist2) do
-		check = func(job_desc, job_ptr, part_list, modify_uid, log_prefix) 
+		check = func(job_desc, job_ptr, part_list, modify_uid, log_prefix)
 		if check ~= slurm.SUCCESS then
 			return check
 		end
