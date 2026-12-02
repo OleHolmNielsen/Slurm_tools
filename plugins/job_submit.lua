@@ -38,6 +38,11 @@ slurm.ESLURM_INVALID_GRES=2072
 --]]
 
 --
+-- Define our website baseurl where user information pages are listed
+--
+baseurl="https://wiki.fysik.dtu.dk/Niflheim_users/Niflheim_Getting_Started/"
+
+--
 -- Define our partitions and defaults
 --
 partitions = {
@@ -102,7 +107,7 @@ end
 
 -- Check for unspecified partition
 -- Policy: the partition MUST be specified by the job
-partitions_page="Our partitions are listed in https://wiki.fysik.dtu.dk/Niflheim_users/Niflheim_Getting_Started/#compute-node-partitions"
+partitions_page="Our partitions are listed in " .. baseurl .. "#compute-node-partitions"
 script_error="ERROR: Please modify your batch job script"
 function check_partition_unspecified (job_desc, part_list, submit_uid, log_prefix)
 	-- Informational web pages
@@ -145,7 +150,7 @@ function check_partition_name (job_desc, part_list, submit_uid, log_prefix)
 		-- log_prefix, job_desc.user_name, submit_uid, job_desc.name, badstring, job_desc.partition)
 	slurm.log_info("%s: user %s %s Invalid partition %s specified",
 		log_prefix, userinfo, badstring, job_desc.partition)
-	slurm.log_user("Invalid Slurm partition specified, please specify a valid partition")
+	slurm.log_user("ERROR: You have specified an invalid or unknown partition!")
 	slurm.log_user(partitions_page)
 	slurm.log_user(script_error)
 	return slurm.ESLURM_INVALID_PARTITION_NAME
@@ -308,9 +313,9 @@ function check_big_memory (job_desc, part_list, submit_uid, log_prefix)
 	local min_mem_per_node = 700000
 	local cores_per_node = 32
 	local min_mem_per_cpu = min_mem_per_node / cores_per_node
-	local usage_page="https://wiki.fysik.dtu.dk/Niflheim_users/Niflheim_Getting_Started/#usage-of-big-memory-nodes"
+	local usage_page=baseurl .. "#usage-of-big-memory-nodes"
 	-- This check only applies to xeon32* partitions (return otherwise)
-	if string.find(job_desc.partition,"xeon32_") == nil then
+	if string.find(job_desc.partition,"xeon32") == nil then
 		return slurm.SUCCESS
 	end
 	if job_desc.min_mem_per_node == nil and job_desc.min_mem_per_cpu == nil then
@@ -365,7 +370,7 @@ end
 function check_cpus_tasks (job_desc, part_list, submit_uid, log_prefix)
 	local cpus_per_task = 1		-- Default value
 	-- Informational web page
-	local cpucores_page="See https://wiki.fysik.dtu.dk/Niflheim_users/Niflheim_Getting_Started/#usage-of-multi-cpu-nodes"
+	local cpucores_page="See " .. baseurl .. "#usage-of-multi-cpu-nodes"
 	if job_desc.cpus_per_task ~= slurm.NO_VAL16 then
 		cpus_per_task = job_desc.cpus_per_task		-- Value has been specified by job script
 	end
