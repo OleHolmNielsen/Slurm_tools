@@ -51,6 +51,11 @@ Notes about the plugin
   and jobs in CPU partitions (```num_gpus = 0```) must not request any GPUs.
   GPUs may be requested by any of ```--gres=gpu:N```, ```--gpus```, ```--gpus-per-node```, ```--gpus-per-socket``` or ```--gpus-per-task```,
   which are available as the ```job_desc``` fields ```tres_per_node```, ```tres_per_job```, ```tres_per_socket``` and ```tres_per_task```.
+* GPU memory policy: Jobs in GPU partitions may **not** request memory with ```--mem```, ```--mem-per-cpu``` or ```--mem-per-gpu```,
+  because a large memory request (such as ```--mem=80GB``` on a node with 192 GB RAM and 10 GPUs) blocks other jobs from using the remaining GPUs.
+  Jobs must request CPUs (```-n```, ```-c```) and GPUs instead, and memory is allocated in proportion
+  by the partition's ```DefMemPerCPU``` or ```DefMemPerGPU``` in ```slurm.conf```.
+  Changing ```MinMemoryNode``` or ```MinMemoryCPU``` of a GPU job with ```scontrol update``` is also rejected.
 * Memory: ```--mem=0```, ```--mem-per-cpu=0``` and ```--mem-per-gpu=0``` are not allowed.
   Note that there is no ```job_desc.min_mem_per_gpu``` field, ```--mem-per-gpu``` is found in ```job_desc.mem_per_tres```.
 * The ```slurm.log_info()``` function logs to the ```slurmctld.log```.   

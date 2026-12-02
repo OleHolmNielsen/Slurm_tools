@@ -266,6 +266,35 @@ local function check_num_nodes (job_desc, part_list, submit_uid, log_prefix)
 	return slurm.SUCCESS
 end
 
+-- Return the memory option requested by the job, such as "--mem=80000" (MB),
+-- or nil if the job does not request memory (the partition's default memory is then used).
+-- Note: --mem-per-gpu=N is stored in job_desc.mem_per_tres as a string such as "gres/gpu:N"
+local function memory_request (job_desc)
+	if job_desc.min_mem_per_node ~= nil then
+		return string.format("--mem=%.0f", job_desc.min_mem_per_node)
+	elseif job_desc.min_mem_per_cpu ~= nil then
+		return string.format("--mem-per-cpu=%.0f", job_desc.min_mem_per_cpu)
+	elseif job_desc.mem_per_tres ~= nil and string.find(job_desc.mem_per_tres, "gpu", 1, true) then
+		return "--mem-per-gpu (" .. job_desc.mem_per_tres .. ")"
+	end
+	return nil
+end
+
+-- Sanity check of modified memory in GPU partitions (see check_gpus)
+local function modify_gpu_memory (job_desc, job_ptr, part_list, modify_uid, log_prefix)
+	if memory_request(job_desc) == nil or job_ptr.partition == nil then
+		return slurm.SUCCESS	-- The modify request does not change the memory
+	end
+	for pjob in string.gmatch(job_ptr.partition, "[^,]+") do
+		local p = find_partition(pjob)
+		if p ~= nil and p.num_gpus > 0 then
+			slurm.log_user("Change of memory is not permitted in the GPU partition %s", pjob)
+			return slurm.ESLURM_INVALID_TASK_MEMORY
+		end
+	end
+	return slurm.SUCCESS
+end
+
 -- Sanity check of modified number of nodes (default=slurm.NO_VAL)
 local function modify_num_nodes (job_desc, job_ptr, part_list, modify_uid, log_prefix)
 	if job_desc.min_nodes == slurm.NO_VAL and job_desc.max_nodes == slurm.NO_VAL then
@@ -363,16 +392,20 @@ local function check_big_memory (job_desc, part_list, submit_uid, log_prefix)
 	-- Note: With Lua 5.1.4 (CentOS 7) printing a nil value generates an error (fixed in 5.3.4),
 	-- so we need to check carefully for any nil values (see bug 19564)
 	if job_desc.min_mem_per_node ~= nil and job_desc.min_mem_per_node < min_mem_per_node then
+		slurm.log_info("%s: user %s %s Memory per node %.0f MB is too small for partition %s",
+			log_prefix, userinfo, badstring, job_desc.min_mem_per_node, job_desc.partition)
 		slurm.log_user("Big-memory partition %s requires jobs to specify a memory per node of at least %d MB",
 			job_desc.partition, min_mem_per_node)
-		slurm.log_user("Your job requested %s MB", job_desc.min_mem_per_node)
+		slurm.log_user("Your job requested %.0f MB", job_desc.min_mem_per_node)
 		slurm.log_user("See the Wiki page %s", usage_page)
 		return slurm.ESLURM_INVALID_TASK_MEMORY
 	end
 	if job_desc.min_mem_per_cpu ~= nil and job_desc.min_mem_per_cpu < min_mem_per_cpu then
+		slurm.log_info("%s: user %s %s Memory per cpu %.0f MB is too small for partition %s",
+			log_prefix, userinfo, badstring, job_desc.min_mem_per_cpu, job_desc.partition)
 		slurm.log_user("Big-memory partition %s requires jobs to specify a memory per cpu of at least %d MB",
 			job_desc.partition, min_mem_per_cpu)
-		slurm.log_user("Your job requested %s MB", job_desc.min_mem_per_cpu)
+		slurm.log_user("Your job requested %.0f MB", job_desc.min_mem_per_cpu)
 		slurm.log_user("See the Wiki page %s", usage_page)
 		return slurm.ESLURM_INVALID_TASK_MEMORY
 	end
@@ -448,6 +481,10 @@ local function check_cpus_tasks (job_desc, part_list, submit_uid, log_prefix)
 	return slurm.SUCCESS
 end
 
+-- Message to users who request memory with --mem in GPU partitions
+local gpu_memory_msg="Please request CPUs (-n/--ntasks, -c/--cpus-per-task) and GPUs (--gres=gpu:N or --gpus*) instead, " ..
+	"and memory is allocated in proportion to the CPUs and GPUs"
+
 -- Return the number of GPUs in a TRES string, or nil if no GPUs are requested.
 -- Examples: "gres/gpu:2" -> 2, "gres/gpu:a100:2,gres/tmp:100" -> 2, "gres/gpu" -> 1, "gres/gpu:0" -> 0
 local function gpus_in_tres (tres)
@@ -465,6 +502,10 @@ end
 
 -- Check if GPU and CPU partitions are used correctly:
 -- Jobs in GPU partitions must request 1 or more GPUs, and jobs in CPU partitions must not request GPUs.
+-- Policy: Jobs in GPU partitions must not request memory with --mem, --mem-per-cpu or --mem-per-gpu,
+-- because a large memory request blocks other jobs from using the remaining GPUs of the node.
+-- Jobs must request CPUs and GPUs instead, and the memory is allocated in proportion
+-- by the partition's DefMemPerCPU or DefMemPerGPU.
 -- GPUs may be requested by --gres=gpu:N or --gpus-per-node (tres_per_node), --gpus (tres_per_job),
 -- --gpus-per-socket (tres_per_socket) or --gpus-per-task (tres_per_task)
 local function check_gpus (job_desc, part_list, submit_uid, log_prefix)
@@ -494,6 +535,15 @@ local function check_gpus (job_desc, part_list, submit_uid, log_prefix)
 			slurm.log_user("Please request 1 or more GPUs with --gres=gpu:N or one of the --gpus* options")
 			slurm.log_user(script_error)
 			return slurm.ESLURM_INVALID_GRES
+		elseif p ~= nil and p.num_gpus > 0 and memory_request(job_desc) ~= nil then
+			slurm.log_info("%s: user %s %s Memory %s requested for GPU partition %s",
+				log_prefix, userinfo, badstring, memory_request(job_desc), pjob)
+			slurm.log_user("ERROR: Jobs in the GPU partition %s may not request memory with %s",
+				pjob, memory_request(job_desc))
+			slurm.log_user("The options --mem, --mem-per-cpu and --mem-per-gpu are not permitted in GPU partitions.")
+			slurm.log_user(gpu_memory_msg)
+			slurm.log_user(script_error)
+			return slurm.ESLURM_INVALID_TASK_MEMORY
 		elseif p ~= nil and p.num_gpus == 0 and gpus_requested then
 			slurm.log_info("%s: user %s %s GPUs requested for CPU partition %s",
 				log_prefix, userinfo, badstring, pjob)
@@ -510,7 +560,12 @@ end
 -- Sets the string "userinfo" containing user, account and job information for this job
 -- (a fresh value for every job, so that information from a previous job is never reused)
 local function get_userinfo (job_desc, part_list, submit_uid)
-	userinfo = string.format("%s(UID=%s)", tostring(job_desc.user_name), tostring(submit_uid))
+	-- Note: Numbers from Slurm are floats, which Lua 5.3 tostring() prints as "1234.0", so we use %.0f
+	local uid = "nil"
+	if submit_uid ~= nil then
+		uid = string.format("%.0f", submit_uid)
+	end
+	userinfo = string.format("%s(UID=%s)", tostring(job_desc.user_name), uid)
 	if job_desc.account ~= nil then
 		-- Otherwise the job's account is the user's default account
 		userinfo = userinfo .. " account=" .. job_desc.account
@@ -580,7 +635,7 @@ function slurm_job_modify(job_desc, job_ptr, part_list, modify_uid)
 		end
 	end
 	-- Loop over the function list no. 2 for checking job_desc as well as job_ptr
-	local functionlist2 = { modify_partition, modify_num_nodes, modify_num_tasks }
+	local functionlist2 = { modify_partition, modify_num_nodes, modify_num_tasks, modify_gpu_memory }
 	for i, func in ipairs(functionlist2) do
 		check = func(job_desc, job_ptr, part_list, modify_uid, log_prefix)
 		if check ~= slurm.SUCCESS then

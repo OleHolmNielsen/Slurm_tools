@@ -387,12 +387,16 @@ expect_nodes() {
 }
 
 # Usage: expect_modify accept|reject "description" scontrol-update-arguments...
-# Submits a held job to P_CPU and modifies it with "scontrol update job=JOBID ..."
+# Submits a held job with the sbatch options in the array MODIFY_JOB (default: a job in P_CPU)
+# and modifies it with "scontrol update job=JOBID ..."
 expect_modify() {
 	local want=$1 desc="$2"
 	shift 2
 	next_test
-	submit -p "$P_CPU" -n 1 -t 60
+	if [ ${#MODIFY_JOB[@]} -eq 0 ]; then
+		MODIFY_JOB=(-p "$P_CPU" -n 1 -t 60)
+	fi
+	submit "${MODIFY_JOB[@]}"
 	if [ $RC -ne 0 ]; then
 		fail "[$TEST_NO] $desc (could not submit the job to be modified)"
 		return
@@ -542,6 +546,16 @@ if have "GPU partition tests" P_GPU; then
 		expect accept "--gres=gpu:$GPU_TYPE:1" -p "$P_GPU" -n 1 --gres=gpu:"$GPU_TYPE":1
 	fi
 	expect reject "--gpus=1 in GPU and CPU partitions" -p "$P_GPU,$P_CPU" -n 1 --gpus=1
+	# Policy: --mem, --mem-per-cpu and --mem-per-gpu are not permitted in GPU partitions, request CPUs and GPUs instead
+	expect reject "--mem=10G in GPU partition $P_GPU" -p "$P_GPU" -n 1 --gpus=1 --mem=10G
+	expect reject "--mem-per-cpu=4G in GPU partition $P_GPU" -p "$P_GPU" -n 1 --gpus=1 --mem-per-cpu=4G
+	expect reject "--mem-per-gpu=10G in GPU partition $P_GPU" -p "$P_GPU" -n 1 --gpus=1 --mem-per-gpu=10G
+	expect accept "No --mem in GPU partition $P_GPU (memory from CPUs and GPUs)" -p "$P_GPU" -n 8 --gpus=1
+	expect accept "--mem=10G in CPU partition $P_CPU" -p "$P_CPU" -n 1 --mem=10G
+	expect accept "--mem-per-cpu=4G in CPU partition $P_CPU" -p "$P_CPU" -n 1 --mem-per-cpu=4G
+fi
+if have "--mem in the second GPU partition" P_GPU P_GPU2; then
+	expect reject "--mem=10G in GPU partitions $P_GPU,$P_GPU2" -p "$P_GPU,$P_GPU2" -n 1 --gpus=1 --mem=10G
 fi
 if have "Two GPU partitions" P_GPU P_GPU2; then
 	expect accept "--gpus=1 in two GPU partitions" -p "$P_GPU,$P_GPU2" -n 1 --gpus=1
@@ -552,7 +566,6 @@ expect reject "--mem=0" -p "$P_CPU" -n 1 --mem=0
 expect reject "--mem-per-cpu=0" -p "$P_CPU" -n 1 --mem-per-cpu=0
 if have "--mem-per-gpu tests" P_GPU; then
 	expect reject "--mem-per-gpu=0" -p "$P_GPU" -n 1 --gpus=1 --mem-per-gpu=0
-	expect accept "--mem-per-gpu=10G" -p "$P_GPU" -n 1 --gpus=1 --mem-per-gpu=10G
 fi
 if have "Big-memory partition tests" P_BIGMEM; then
 	expect reject "Big-memory partition $P_BIGMEM without --mem" -p "$P_BIGMEM" -n 1
@@ -594,6 +607,12 @@ fi
 expect_modify reject "Change number of nodes" numnodes=2
 expect_modify reject "Change job name to MAINT" name=MAINT
 expect_modify accept "Reduce time limit" timelimit=10
+if have "Change memory per node in a GPU partition" P_GPU; then
+	MODIFY_JOB=(-p "$P_GPU" -n 1 --gpus=1 -t 60)
+	expect_modify reject "Change memory per node in GPU partition $P_GPU" MinMemoryNode=10G
+	expect_modify reject "Change memory per CPU in GPU partition $P_GPU" MinMemoryCPU=4G
+	MODIFY_JOB=()
+fi
 
 if [ $INTERACTIVE -eq 1 ]; then
 	section "8. Interactive jobs (time limit $INTERACTIVE_MAX_TIME minutes)"
@@ -628,15 +647,16 @@ if [ ${#REJECTED[@]} -gt 0 ]; then
 		for test in "${REJECTED[@]}"; do
 			IFS='|' read -r n name desc <<< "$test"
 			echo "[$n] $desc"
-			if grep -q "job_name=$name BAD:" "$STDERR"; then
-				grep "job_name=$name BAD:" "$STDERR" | sed 's/.*BAD: */      | BAD: /'
+			# Some log lines have text between the job name and BAD:, such as "job_name=X for 2 nodes ... BAD:"
+			if grep -q "job_name=$name .*BAD:" "$STDERR"; then
+				grep "job_name=$name .*BAD:" "$STDERR" | sed "s/.*job_name=$name /      | /"
 			else
 				echo "      | (no BAD: line with job_name=$name: the job was rejected by Slurm itself)"
 			fi
 		done
 	else
 		echo "Cannot read the slurmctld log file ${LOGFILE:-(unknown)}, on the slurmctld server you may run:"
-		echo "  grep 'job_name=${JOB_NAME}_[0-9]* .*BAD:' $LOGFILE"
+		echo "  grep -E 'job_name=(${JOB_NAME}_[0-9]+|MAINT) .*BAD:' $LOGFILE"
 		echo "The number N in job_name=${JOB_NAME}_N is the test number [N] above."
 		echo "These BAD: lines are expected for the tests where a job was rejected:"
 		for test in "${REJECTED[@]}"; do
