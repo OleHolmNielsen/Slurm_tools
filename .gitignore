@@ -5,3 +5,4 @@ dyt
 jobs/notifybadjob.diff
 pestat/pestat.test
 slurmaccounts/slurmaccountsettings
+plugins/test.log
