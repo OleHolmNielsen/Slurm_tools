@@ -265,6 +265,7 @@ REJECTED=()	# "number|job name|description" of the tests where a job was rejecte
 NPASS=0
 NFAIL=0
 NSKIP=0
+NWARN=0
 
 cleanup() {
 	if [ ${#JOBS[@]} -gt 0 ]; then
@@ -286,6 +287,12 @@ pass() {
 fail() {
 	NFAIL=$((NFAIL + 1))
 	echo "FAIL: $1"
+	sed 's/^/      | /' "$STDERR"
+}
+
+warn() {
+	NWARN=$((NWARN + 1))
+	echo "WARNING: $1"
 	sed 's/^/      | /' "$STDERR"
 }
 
@@ -371,7 +378,8 @@ expect_nodes() {
 	fi
 	local nodes
 	nodes=$(scontrol show job "$JOBID" | grep -oP 'NumNodes=\K[^ ]+' | head -1)
-	if [ "$nodes" = "$want" ]; then
+	# A pending job shows the node count as a range "min-max", such as NumNodes=2-2
+	if [ "$nodes" = "$want" ] || [ "$nodes" = "$want-$want" ]; then
 		pass "[$TEST_NO] $desc"
 	else
 		fail "[$TEST_NO] $desc (expected NumNodes=$want, got NumNodes=$nodes)"
@@ -434,8 +442,14 @@ for p in "${ALL_PARTITIONS[@]}"; do
 		echo "sinfo reports CPUs per node: $node_cpus" > "$STDERR"
 		fail "Partition $p: numcores=$cores in pattern $pat does not match the nodes"
 	fi
+	# job_submit.lua only uses num_gpus to tell GPU partitions (num_gpus > 0) from CPU partitions,
+	# so a different number of GPUs (for example a node with a failed GPU) is only a warning
 	if [ "${node_gpus:-0}" = "$gpus" ]; then
 		pass "Partition $p: num_gpus=$gpus matches the nodes"
+	elif [ "$gpus" -gt 0 ] && [ -n "$node_gpus" ] && [[ " $node_gpus " != *" 0 "* ]]; then
+		echo "sinfo reports GPUs per node: $node_gpus" > "$STDERR"
+		sinfo -h -p "$p" -o '%N %G' | sed 's/^/sinfo: /' >> "$STDERR"
+		warn "Partition $p: num_gpus=$gpus in pattern $pat differs from the nodes (a GPU partition in both cases)"
 	else
 		echo "sinfo reports GPUs per node: ${node_gpus:-0}" > "$STDERR"
 		fail "Partition $p: num_gpus=$gpus in pattern $pat does not match the nodes"
@@ -453,7 +467,7 @@ fi
 
 if [ $LIST_ONLY -eq 1 ]; then
 	echo
-	echo "Summary: $NPASS passed, $NFAIL failed"
+	echo "Summary: $NPASS passed, $NFAIL failed, $NWARN warnings"
 	[ $NFAIL -eq 0 ]
 	exit
 fi
@@ -633,5 +647,5 @@ if [ ${#REJECTED[@]} -gt 0 ]; then
 fi
 
 echo
-echo "Summary: $NPASS passed, $NFAIL failed, $NSKIP skipped"
+echo "Summary: $NPASS passed, $NFAIL failed, $NSKIP skipped, $NWARN warnings"
 [ $NFAIL -eq 0 ]
