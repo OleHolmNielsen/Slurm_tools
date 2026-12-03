@@ -262,7 +262,7 @@ and reconfigure Slurm with ``scontrol reconfigure``.
 
 ### jobeff
 
-Usage:
+Usage of [jobeff](jobeff):
 ```
 jobeff [Options] [Jobid | SLUID]
        The job may be given by its Jobid or its Slurm SLUID.
