@@ -5,11 +5,11 @@
 # output similar to the "seff" tool from the slurm-contribs RPM package.
 # For a running job, the steps still running are read with "sstat".
 # Exit codes: 0 OK, 1 usage, 2 job not found, 4 job is not running or ended.
-# Note: SLUID (Slurm Lexicographically-sortable Unique ID) parameter was added in Slurm 24.11,
-#   see https://slurm.schedmd.com/squeue.html#OPT_Sluid
-#
-# Please note: The sacct command used here needs to connect to slurmdbd,
-# so please verify network and firewall settings.
+# Notes:
+# 1. The SLUID (Slurm Lexicographically-sortable Unique ID) parameter was added in 24.11,
+#    see https://slurm.schedmd.com/squeue.html#OPT_Sluid
+# 2. The sacct command used here needs to connect to slurmdbd,
+#    so please verify network and firewall settings.
 #
 # Author: Ole Holm Nielsen <Ole.H.Nielsen@fysik.dtu.dk>
 # Homepage: https://github.com/OleHolmNielsen/Slurm_tools/tree/master/jobs
