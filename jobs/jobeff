@@ -5,9 +5,11 @@
 # output similar to the "seff" tool from the slurm-contribs RPM package.
 # For a running job, the steps still running are read with "sstat".
 # Exit codes: 0 OK, 1 usage, 2 job not found, 4 job is not running or ended.
+# Note: SLUID (Slurm Lexicographically-sortable Unique ID) parameter was added in Slurm 24.11,
+#   see https://slurm.schedmd.com/squeue.html#OPT_Sluid
 #
-# Please note: The sacct command needs to connect to slurmdbd,
-# so please verify the network and firewall settings.
+# Please note: The sacct command used here needs to connect to slurmdbd,
+# so please verify network and firewall settings.
 #
 # Author: Ole Holm Nielsen <Ole.H.Nielsen@fysik.dtu.dk>
 # Homepage: https://github.com/OleHolmNielsen/Slurm_tools/tree/master/jobs
@@ -33,6 +35,7 @@ done
 shift $((OPTIND - 1))
 # Catch more than 1 arguments
 [ $# -gt 1 ] && usage
+
 # An explicit Jobid or SLUID argument takes precedence over SLURM_JOB_ID from a Slurm job environment.
 # The value is passed on to "sacct -j", which accepts both. sstat is called with the numeric JobIDRaw from sacct.
 if [ $# -eq 1 ]
@@ -47,7 +50,19 @@ then
 	usage
 fi
 
-### Helpers
+### CONFIGURE these settings for your cluster:
+
+# The SlurmUser of slurm.conf (sacct shows all jobs to root and SlurmUser).
+slurm_user=slurm
+# Energy values (Joules) above this are assumed to be errors: due to former Slurm bugs the
+# value may be astronomically large (such as 18446744073709551614, Slurm's NO_VAL64).
+max_energy=10000000000		# 10 GJ = 2778 kWh = 2.778 MWh
+# Warn about inefficient GPU usage when the max or average GPU utilization (%) is below this value.
+gpu_util_threshold=10
+# Width of the Parameter label column in the report.
+label_width=19
+
+### Helper functions
 
 # Print the values of KEY in TRES strings ("cpu=4,mem=40000M,node=1") read from stdin.
 function tres() { grep -oE "(^|,)$1=[^,]*" | cut -d= -f2-; }
@@ -101,16 +116,6 @@ function time2sec() {
 	}'
 }
 
-# Width of the label column in the report.
-label_width=19
-# Energy values (Joules) above this are assumed to be errors: due to former Slurm bugs the
-# value may be astronomically large (such as 18446744073709551614, Slurm's NO_VAL64).
-max_energy=10000000000		# 10 GJ = 2778 kWh
-# The SlurmUser of slurm.conf (sacct shows all jobs to root and SlurmUser).
-slurm_user=slurm
-# Warn about inefficient GPU usage when the max or average GPU utilization (%) is below this value.
-gpu_util_threshold=10
-
 # Print a report line with the label and the value(s) in aligned columns: field LABEL VALUE...
 # An empty LABEL prints a continuation line of the previous value.
 function field() {
@@ -126,10 +131,8 @@ function time2str() {
 	printf "%02d:%02d:%02d" $((t % 86400 / 3600)) $((t % 3600 / 60)) $((t % 60))
 }
 
-### Job data
+### Gather job data
 
-# Note: SLUID (Slurm Lexicographically-sortable Unique ID) parameter was added in Slurm 24.11,
-#   see https://slurm.schedmd.com/squeue.html#OPT_Sluid
 # The job line is the first one without a ".step" suffix. (Not using sacct -X,
 # as TotalCPU then no longer includes the CPU time of the steps.)
 job_fields=JobID,JobIDRaw,SLUID,User,Group,State,Cluster,Partition,NodeList,AllocCPUS,AllocNodes,AllocTRES,TotalCPU,ElapsedRaw,ExitCode,Submit,Start,End,ConsumedEnergyRaw,Exclusive
@@ -202,7 +205,7 @@ then
 	echo
 fi
 
-### Report
+### Now print the job efficiency report
 
 heading="Efficiency report for Slurm job $id"
 echo "$heading"
@@ -239,7 +242,9 @@ else
 	field "Cores per node" "$((ncpus / nnodes))"
 fi
 
-# CPU: TotalCPU of the job is the sum over all its steps that have ended.
+### CPU report
+
+# TotalCPU of the job is the sum over all its steps that have ended.
 # Add the CPU time of the steps still running, from sstat (the cpu entry of TRESUsageInTot).
 cputime=$(time2sec "${totalcpu:-0}")
 for t in $(cut -s -d'|' -f2 <<< "$running_steps" | tres cpu); do
@@ -248,6 +253,8 @@ done
 corewalltime=$((walltime * ncpus))
 field "CPU Utilized" "$(time2str $cputime)"
 field "CPU Efficiency" "$(calc %.2f "$corewalltime ? $cputime / $corewalltime * 100 : 0")% of $(time2str $corewalltime) core-walltime"
+
+### Memory usage report
 
 # Memory used: TRESUsageInTot mem is the sum of the memory peaks of all tasks of a step.
 # Take the step with the largest sum, and the max and average task peak of that step.
@@ -280,8 +287,9 @@ then
 	field "" "differs by $(calc %.2f "$task_max / $task_ave * 100")% from the average task max memory consumption"
 fi
 
-# GPUs, if any were allocated. Over all steps: the lowest task minimum,
-# the highest task maximum, and the highest step average.
+### GPU report (if any were allocated)
+
+# Usage over all steps: the lowest task minimum, the highest task maximum, and the highest step average.
 if [[ $alloc == *gres/gpu* ]]
 then
 	usage=$(step_usage -o TRESUsageInMin,TRESUsageInMax,TRESUsageInAve)
@@ -309,9 +317,11 @@ then
 		 "avg $(tres gres/gpumem <<< "$ave" | highest) (MB) ($gpus)"
 fi
 
-# Energy: the code below only deals with the energy consumed by the job. It is not executed
-# if Slurm has not measured the energy (ConsumedEnergyRaw is 0 or empty), which is the case
-# on clusters without energy accounting (AcctGatherEnergyType in slurm.conf).
+### Energy report (if Slurm has measured the energy)
+
+# The code below only deals with the energy consumed by the job.
+# It is not executed if Slurm has not measured the energy (ConsumedEnergyRaw is 0 or empty),
+# which is the case on clusters without energy accounting (AcctGatherEnergyType in slurm.conf).
 if [[ ${energy:-0} != 0 ]]
 then
 	# Energy consumed by the job in Joules (ConsumedEnergyRaw), if measured (1 kWh = 3600000 J).
@@ -347,3 +357,5 @@ then
 		error)	field "Energy consumed" "n/a (Slurm reported an invalid value of $kwh kWh)" ;;
 	esac
 fi
+
+### End of report
