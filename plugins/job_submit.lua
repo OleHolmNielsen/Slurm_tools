@@ -502,10 +502,6 @@ end
 
 -- Check if GPU and CPU partitions are used correctly:
 -- Jobs in GPU partitions must request 1 or more GPUs, and jobs in CPU partitions must not request GPUs.
--- Policy: Jobs in GPU partitions must not request memory with --mem, --mem-per-cpu or --mem-per-gpu,
--- because a large memory request blocks other jobs from using the remaining GPUs of the node.
--- Jobs must request CPUs and GPUs instead, and the memory is allocated in proportion
--- by the partition's DefMemPerCPU or DefMemPerGPU.
 -- GPUs may be requested by --gres=gpu:N or --gpus-per-node (tres_per_node), --gpus (tres_per_job),
 -- --gpus-per-socket (tres_per_socket) or --gpus-per-task (tres_per_task)
 local function check_gpus (job_desc, part_list, submit_uid, log_prefix)
@@ -535,15 +531,6 @@ local function check_gpus (job_desc, part_list, submit_uid, log_prefix)
 			slurm.log_user("Please request 1 or more GPUs with --gres=gpu:N or one of the --gpus* options")
 			slurm.log_user(script_error)
 			return slurm.ESLURM_INVALID_GRES
-		elseif p ~= nil and p.num_gpus > 0 and memory_request(job_desc) ~= nil then
-			slurm.log_info("%s: user %s %s Memory %s requested for GPU partition %s",
-				log_prefix, userinfo, badstring, memory_request(job_desc), pjob)
-			slurm.log_user("ERROR: Jobs in the GPU partition %s may not request memory with %s",
-				pjob, memory_request(job_desc))
-			slurm.log_user("The options --mem, --mem-per-cpu and --mem-per-gpu are not permitted in GPU partitions.")
-			slurm.log_user(gpu_memory_msg)
-			slurm.log_user(script_error)
-			return slurm.ESLURM_INVALID_TASK_MEMORY
 		elseif p ~= nil and p.num_gpus == 0 and gpus_requested then
 			slurm.log_info("%s: user %s %s GPUs requested for CPU partition %s",
 				log_prefix, userinfo, badstring, pjob)
