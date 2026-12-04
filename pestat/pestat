@@ -452,7 +452,10 @@ BEGIN {
 			setflag("load", 1)
 		else if (cpuload > ideal_load_max + cpuload_delta2 || cpuload < ideal_load_min - cpuload_delta2)
 			setflag("load", 2)
-		if (color["load"] == RED && cpuload > cpuload_blink * ideal_load_max) color["load"] = BLINKRED
+		# Blink only for nodes running jobs: Slurm reports the 15-minute load average, so
+		# idle, planned and booting nodes may have a significant load for a while after the last job
+		if (color["load"] == RED && cpuload > cpuload_blink * ideal_load_max && state !~ /^(idle|boot|plnd)/)
+			color["load"] = BLINKRED
 		if (flag["load"] == "*") color["cpu"] = GREEN
 
 		# Jobs: There should be at least 1 core per job, and multi-node jobs should not

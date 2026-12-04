@@ -13,6 +13,10 @@ New features:
 * The CPUload is printed in BLINKING RED if it is more than 50% above the ideal load.
   The factor is set by cpuload_blink=1.5 (see pestat.conf).
 
+  Nodes in the idle, plnd (planned) or boot states are shown in normal RED, not
+  BLINKING RED, because Slurm reports the 15-minute load average, so these nodes
+  may have a significant load for a while after the last job has ended.
+
 Bug fixes:
 
 * The Partition column was random for nodes in multiple partitions, because sinfo
