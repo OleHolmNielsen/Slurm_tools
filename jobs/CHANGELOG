@@ -9,7 +9,7 @@ jobeff:
   or Slurm administrator) get the report.  If the job is not visible, and it is still
   in the queue, squeue tells whether it belongs to another user:
 
-  Error: Job 11396447 belongs to user anakro, and the Slurm database does not show other users' jobs to you.
+  Error: Job 1234567 belongs to user someuser, and the Slurm database does not show other users' jobs to you.
 
   This gives the new exit code 3.  A job which is not found is reported as
   "not found among the jobs visible to you" (exit code 2).
