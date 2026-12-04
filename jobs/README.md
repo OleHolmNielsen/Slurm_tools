@@ -299,8 +299,13 @@ The report contains:
   Normal users can usually only see their own jobs with ``sacct``, so if the job did not allocate all CPUs of its nodes,
   a note says that the energy may include other jobs (except when ``jobeff`` is run by root or SlurmUser, the ``slurm_user`` variable in ``jobeff``).
 
+Normal users can only see their own jobs with ``jobeff``: if the job is still in the queue and belongs to another user,
+``jobeff`` says so (found with ``squeue``) without calling ``sacct`` or ``sstat``.
+Root and SlurmUser can see all jobs.
+
 The exit code of ``jobeff`` is 0 on success, 1 for usage errors, 2 if the job was not found
-or ``sacct`` failed (for example when the Slurm database is not responding), and 4 if the job has not started yet.
+or ``sacct`` failed (for example when the Slurm database is not responding), 3 if the job belongs to another user,
+and 4 if the job has not started yet.
 
 Example output from ```jobeff```:
 
