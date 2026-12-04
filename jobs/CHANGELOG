@@ -13,3 +13,7 @@ jobeff:
 
   This gives the new exit code 3.  A job which is not found is reported as
   "not found among the jobs visible to you" (exit code 2).
+
+* Slurm user commands cannot read the PrivateData setting in slurmdbd.conf
+  (sacctmgr show configuration only reports PrivateData of slurm.conf),
+  so jobeff tests the visibility of a job by calling sacct.  Corrected a comment about this.
