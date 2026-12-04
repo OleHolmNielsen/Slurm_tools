@@ -8,8 +8,7 @@ my_version="pestat Github version"
 #####################################################################################
 # CONFIGURE these lines for your site
 
-prefix=/usr/bin				# Directory where the Slurm commands live
-my_awk=$prefix/awk			# The awk command
+prefix=""				# Directory of the Slurm commands, if they are not in the PATH
 jobgracetime=900			# Job grace time (seconds) before we may flag the node
 PESTAT_GLOBAL_CONFIG=/etc/pestat.conf	# Global configuration file
 PESTAT_CONFIG=$HOME/.pestat.conf	# Per-user configuration file
@@ -57,6 +56,9 @@ unset SQUEUE_FORMAT SLURM_TIME_FORMAT
 # Read the global and then the per-user configuration files
 [[ -s $PESTAT_GLOBAL_CONFIG ]] && source "$PESTAT_GLOBAL_CONFIG"
 [[ -s $PESTAT_CONFIG ]] && source "$PESTAT_CONFIG"
+
+# The Slurm commands are found in the PATH, or in the directory given by prefix
+[[ -n $prefix ]] && PATH=$prefix:$PATH
 
 #####################################################################################
 # Functions
@@ -107,7 +109,7 @@ EOF
 # is the one printed by default (option -1), so this makes the output reproducible.
 sort_partitions()
 {
-	$my_awk '$1 != prev { group++; prev = $1 } { print group, ($2 ~ /\*$/ ? 0 : 1), $0 }' |
+	awk '$1 != prev { group++; prev = $1 } { print group, ($2 ~ /\*$/ ? 0 : 1), $0 }' |
 		LC_ALL=C sort -k1,1n -k2,2n -k4,4 | cut -d' ' -f3-
 }
 
@@ -117,6 +119,8 @@ die()
 	echo "ERROR: $*"
 	exit 1
 }
+
+command -v sinfo > /dev/null || die "The Slurm commands were not found: Set prefix in $PESTAT_GLOBAL_CONFIG"
 
 #####################################################################################
 # Parse command options
@@ -129,7 +133,7 @@ while getopts "p:Pu:g:A:q:s:t:n:j:w:m:M:R:aCcdhVFf12SETNG" option; do
 	P)	all_partitions="--all"
 		;;
 	u)	username=${OPTARG%%,*}	# Keep only the 1st username in a comma-separated list
-		if [[ -n $($prefix/sacctmgr -p -n show assoc where users=$username) ]]; then
+		if [[ -n $(sacctmgr -p -n show assoc where users=$username) ]]; then
 			echo "Select a single Slurm user: $username"
 		else
 			# An incorrectly configured Slurm database may not contain user associations
@@ -141,7 +145,7 @@ while getopts "p:Pu:g:A:q:s:t:n:j:w:m:M:R:aCcdhVFf12SETNG" option; do
 		echo "Print only users in UNIX group $groupname"
 		;;
 	A)	accountlist=$OPTARG
-		[[ -n $($prefix/sacctmgr -n -p show account $accountlist) ]] ||
+		[[ -n $(sacctmgr -n -p show account $accountlist) ]] ||
 			die "Unknown Slurm account $accountlist (list all accounts by: sacctmgr show account)"
 		echo "Select only Slurm account=$accountlist"
 		;;
@@ -149,7 +153,7 @@ while getopts "p:Pu:g:A:q:s:t:n:j:w:m:M:R:aCcdhVFf12SETNG" option; do
 		echo "Print User(Account) after each JobID"
 		;;
 	q)	qoslist=$OPTARG
-		[[ -n $($prefix/sacctmgr -n -p show qos $qoslist) ]] ||
+		[[ -n $(sacctmgr -n -p show qos $qoslist) ]] ||
 			die "Unknown QOS $qoslist (list all QOSes by: sacctmgr show qos)"
 		echo "Select only QOS=$qoslist"
 		;;
@@ -166,7 +170,7 @@ while getopts "p:Pu:g:A:q:s:t:n:j:w:m:M:R:aCcdhVFf12SETNG" option; do
 		echo "Omit nodes with states: $statedown"
 		;;
 	j)	# Select the nodes on which the jobs in joblist are running
-		jobnodes=$($prefix/squeue -j "$OPTARG" -t running -h -O NodeList: 2>/dev/null | paste -sd, -)
+		jobnodes=$(squeue -j "$OPTARG" -t running -h -O NodeList: 2>/dev/null | paste -sd, -)
 		[[ -n $jobnodes ]] || die "Jobs in the list $OPTARG are not running in the current Slurm queue"
 		hostlist="-n $jobnodes"
 		echo "Select only nodes with jobs in joblist=$OPTARG"
@@ -236,7 +240,7 @@ nfilters=$(( (flaglevel > 0) + (free_mem_less >= 0) + (free_mem_more >= 0) ))
 # Check the node selection and determine the width of the hostname column
 
 sinfo_options="$all_partitions $partition $hostlist $statelist"
-nodelist=$($prefix/sinfo -h -N $sinfo_options -O NodeList:30) || die "sinfo returned with an error message"
+nodelist=$(sinfo -h -N $sinfo_options -O NodeList:30) || die "sinfo returned with an error message"
 
 # The longest hostname, with a minimum of 8 (the width of the NODELIST header) and a maximum of 20
 hostnamelength=$(tr -d '[:blank:]' <<< "$nodelist" | wc --max-line-length)
@@ -253,7 +257,7 @@ fi
 
 # Pass these settings as variables to the awk program
 awk_variables=()
-for name in prefix jobgracetime statedown hostnamelength \
+for name in jobgracetime statedown hostnamelength \
 	flaglevel free_mem_less free_mem_more cpuload_delta1 cpuload_delta2 memory_thres1 memory_thres2 \
 	colors printallnodes uniquenodes omitdown \
 	printgres printaccount printjobname printjobstarttime printjobendtime printtimeused \
@@ -263,8 +267,8 @@ do
 done
 
 # Column width 30 hopefully suffices to separate the columns
-$prefix/sinfo -h -N $sinfo_options -O "NodeList:30,Partition:30,CPUsState:30,CPUsLoad:30,Memory:30,FreeMem:30,StateCompact:30,Threads:30,Gres:30,GresUsed:30" |
-	sort_partitions | $my_awk "${awk_variables[@]}" '
+sinfo -h -N $sinfo_options -O "NodeList:30,Partition:30,CPUsState:30,CPUsLoad:30,Memory:30,FreeMem:30,StateCompact:30,Threads:30,Gres:30,GresUsed:30" |
+	sort_partitions | awk "${awk_variables[@]}" '
 
 #####################################################################################
 # Functions
@@ -326,7 +330,7 @@ BEGIN {
 	# The -O fields are made space-separated by a ": " suffix (requires Slurm 20.02 or later),
 	# and the field list is quoted by \047 (single quote).
 	# NodeList may be very long, and JobName may be empty, so they come last.
-	squeue = prefix "/squeue -t RUNNING -h -O \047State: ,JobID: ,JobArrayID: ,UserName: ,GroupName: ,Account: ,StartTime: ,EndTime: ,TimeUsed: ,Partition: ,NumNodes: ,tres-alloc: ,NodeList: ,Name:\047 " selection
+	squeue = "squeue -t RUNNING -h -O \047State: ,JobID: ,JobArrayID: ,UserName: ,GroupName: ,Account: ,StartTime: ,EndTime: ,TimeUsed: ,Partition: ,NumNodes: ,tres-alloc: ,NodeList: ,Name:\047 " selection
 	while ((squeue | getline) > 0) {
 		JobID = $2; JobArrayID = $3; User = $4; Group = $5; Account = $6
 		StartTime = $7; EndTime = $8; TimeUsed = $9; Partition = $10
@@ -349,7 +353,7 @@ BEGIN {
 		# Expand the NodeList into the node names, unless it is a single node
 		delete jobnodes
 		if (NodeList ~ /[[,]/) {
-			cmd = prefix "/scontrol show hostnames " NodeList
+			cmd = "scontrol show hostnames " NodeList
 			i = 0
 			while ((cmd | getline) > 0) jobnodes[++i] = $1
 			close(cmd)

@@ -85,10 +85,12 @@ Users may copy and edit this file as ```$HOME/.pestat.conf```.
 Configuration
 -------------
 
-Some configuration lines near the top of pestat may need to be changed for your environment, for example:
+pestat finds the Slurm commands (sinfo, squeue, scontrol, sacctmgr) in the PATH.
+If they are installed in a directory which is not in the PATH,
+set this directory in the pestat configuration file, for example:
 
 ```
-prefix=/usr/bin				# Directory where the Slurm commands live
+prefix=/opt/slurm/bin
 ```
 
 The global configuration file for pestat: ```/etc/pestat.conf```
