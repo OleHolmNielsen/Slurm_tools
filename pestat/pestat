@@ -23,6 +23,7 @@ free_mem_less=-1	# Print only nodes with free memory less than this (MB) (-m)
 free_mem_more=-1	# Print only nodes with free memory more than this (MB) (-M)
 cpuload_delta1=4.0	# CPU load delta from ideal load (RED)
 cpuload_delta2=2.0	# CPU load delta from ideal load (MAGENTA)
+cpuload_blink=1.5	# CPU load factor above the ideal load (BLINKING RED)
 memory_thres1=0.1	# Fraction of memory which is free (RED)
 memory_thres2=0.2	# Fraction of memory which is free (MAGENTA)
 colors=1		# Colored output
@@ -260,7 +261,7 @@ fi
 # Pass these settings as variables to the awk program
 awk_variables=()
 for name in jobgracetime statedown hostnamelength \
-	flaglevel free_mem_less free_mem_more cpuload_delta1 cpuload_delta2 memory_thres1 memory_thres2 \
+	flaglevel free_mem_less free_mem_more cpuload_delta1 cpuload_delta2 cpuload_blink memory_thres1 memory_thres2 \
 	colors printallnodes uniquenodes omitdown \
 	printgres printaccount printjobname printjobstarttime printjobendtime printtimeused \
 	username groupname accountlist qoslist reservationlist
@@ -319,6 +320,7 @@ BEGIN {
 		RED = "\033[1;31m"
 		GREEN = "\033[1;32m"
 		MAGENTA = "\033[1;35m"
+		BLINKRED = "\033[1;5;31m"
 		NORMAL = "\033[0m"
 	}
 	if (omitdown > 0) split(statedown, statedownlist, " ")
@@ -450,6 +452,7 @@ BEGIN {
 			setflag("load", 1)
 		else if (cpuload > ideal_load_max + cpuload_delta2 || cpuload < ideal_load_min - cpuload_delta2)
 			setflag("load", 2)
+		if (color["load"] == RED && cpuload > cpuload_blink * ideal_load_max) color["load"] = BLINKRED
 		if (flag["load"] == "*") color["cpu"] = GREEN
 
 		# Jobs: There should be at least 1 core per job, and multi-node jobs should not
