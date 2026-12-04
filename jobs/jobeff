@@ -4,7 +4,7 @@
 # This script uses Bash and the Slurm "sacct" and "sstat" tools to provide
 # output similar to the "seff" tool from the slurm-contribs RPM package.
 # For a running job, the steps still running are read with "sstat".
-# Exit codes: 0 OK, 1 usage, 2 job not found, 3 job of another user, 4 job is not running or ended.
+# Exit codes: 0 OK, 1 usage, 2 job not found, 3 job of another user (not visible), 4 job is not running or ended.
 # Notes:
 # 1. The SLUID (Slurm Lexicographically-sortable Unique ID) parameter was added in 24.11,
 #    see https://slurm.schedmd.com/squeue.html#OPT_Sluid
@@ -133,20 +133,13 @@ function time2str() {
 
 ### Gather job data
 
-# Only root and SlurmUser may see the jobs of other users with sacct and sstat.
-# For other users, check the owner of the job with squeue first (if the job is still in the queue).
+# Root and SlurmUser can see all jobs. Whether other users can see the jobs of other users
+# depends on PrivateData in slurmdbd.conf (and on being a coordinator or Slurm administrator).
+# This is not reliably reported to normal users, so just try sacct.  If the job is not visible,
+# squeue tells whether it belongs to another user (if the job is still in the queue).
 me=$(id -un)
 privileged=0
 [[ $me == root || $me == "$slurm_user" ]] && privileged=1
-if [ $privileged -eq 0 ]
-then
-	owner=$(squeue -h -j "$jobid" -O UserName: 2>/dev/null | head -1)
-	if [[ -n $owner && $owner != "$me" ]]
-	then
-		echo "Error: Job $jobid belongs to user $owner: You can only see the efficiency of your own jobs." >&2
-		exit 3
-	fi
-fi
 
 # The job line is the first one without a ".step" suffix. (Not using sacct -X,
 # as TotalCPU then no longer includes the CPU time of the steps.)
@@ -158,7 +151,7 @@ export SLURM_TIME_FORMAT=standard
 # after the job fields, to minimize the number of calls to the Slurm database.
 step_fields=JobID,TRESUsageInTot,TRESUsageInMax,TRESUsageInAve
 # WorkDir (not available from sstat) is the last field, so that a "|" in the directory name cannot shift other fields.
-sacct_data=$(sacct -P -n --noconvert -j "$jobid" -o $job_fields,${step_fields#JobID,},WorkDir 2>&1)
+sacct_data=$(sacct -a -P -n --noconvert -j "$jobid" -o $job_fields,${step_fields#JobID,},WorkDir 2>&1)
 status=$?
 if [ $status -ne 0 ]
 then
@@ -171,12 +164,14 @@ sacct_data=$(awk -F'|' 'NF > 1' <<< "$sacct_data")
 job=$(awk -F'|' '$1 !~ /\./' <<< "$sacct_data" | head -1)
 if [ -z "$job" ]
 then
-	if [ $privileged -eq 1 ]
+	[ $privileged -eq 1 ] && { echo "Error: Job $jobid not found." >&2; exit 2; }
+	owner=$(squeue -h -j "$jobid" -O UserName: 2>/dev/null | head -1)
+	if [[ -n $owner && $owner != "$me" ]]
 	then
-		echo "Job $jobid not found." >&2
-	else
-		echo "Job $jobid not found among your own jobs." >&2
+		echo "Error: Job $jobid belongs to user $owner, and the Slurm database does not show other users' jobs to you." >&2
+		exit 3
 	fi
+	echo "Error: Job $jobid not found among the jobs visible to you." >&2
 	exit 2
 fi
 IFS='|' read -r id raw_id sluid user group state cluster partition nodelist ncpus nnodes alloc totalcpu walltime exitcode submit start end energy exclusive _ _ _ workdir <<< "$job"
