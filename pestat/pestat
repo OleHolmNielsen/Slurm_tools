@@ -253,7 +253,9 @@ elif (( hostnamelength > 20 )); then
 fi
 
 #####################################################################################
-# Main pestat function: Execute Slurm commands and print output.
+#
+# MAIN pestat function: Execute Slurm commands sinfo/squeue, 
+# parse the output witk Awk, and print output.
 
 # Pass these settings as variables to the awk program
 awk_variables=()
