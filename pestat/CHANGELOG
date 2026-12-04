@@ -21,6 +21,10 @@ Bug fixes:
 
 * pestat -F also printed MAGENTA flagged nodes (multi-node jobs on nodes in state mixed).
 
+* sinfo fields longer than 30 characters (for example GRES on nodes with several
+  GRES types) were truncated and merged with the next field.  The fields are now
+  printed at full length.
+
 Changes under the hood:  The Bash and Awk code has been simplified for better readability.
 
 Date: 06 April 2021
