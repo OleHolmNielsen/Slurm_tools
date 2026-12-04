@@ -135,7 +135,7 @@ function time2str() {
 
 # Root and SlurmUser can see all jobs. Whether other users can see the jobs of other users
 # depends on PrivateData in slurmdbd.conf (and on being a coordinator or Slurm administrator).
-# This is not reliably reported to normal users, so just try sacct.  If the job is not visible,
+# Slurm user commands cannot read the slurmdbd.conf settings, so just try sacct.  If the job is not visible,
 # squeue tells whether it belongs to another user (if the job is still in the queue).
 me=$(id -un)
 privileged=0
