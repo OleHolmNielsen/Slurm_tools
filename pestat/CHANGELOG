@@ -25,6 +25,10 @@ Bug fixes:
   GRES types) were truncated and merged with the next field.  The fields are now
   printed at full length.
 
+* The JobArrayID of array jobs was no longer printed after the JobID (since June 2022),
+  although the column heading said JobID(JobArrayID).  Array jobs are again printed as
+  JobID(JobArrayID), and the heading shows (JobArrayID) only if a printed node runs array jobs.
+
 Changes under the hood:  The Bash and Awk code has been simplified for better readability.
 
 Date: 06 April 2021

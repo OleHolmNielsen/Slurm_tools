@@ -49,8 +49,9 @@ Example output
 
 ![pestat example](pestat-example.png)
 
-If there are any running array jobs, the JobID column will be shown as ```JobID(JobArrayID)```.
-If a JobID is a member of a job array, the (JobArrayID) is shown after JobID.
+If a JobID is a member of a job array, the (JobArrayID) is shown after JobID,
+for example ```11396425(11393898_21)```,
+and the column heading is then shown as ```JobID(JobArrayID)```.
 
 In the Partition column a ```*``` marks a node in the default partition,
 and a ```+``` marks a node running jobs from more than one partition.

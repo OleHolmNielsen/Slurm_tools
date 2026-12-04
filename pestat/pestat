@@ -339,10 +339,10 @@ BEGIN {
 		NumNodes = $11; TresAlloc = $12; NodeList = $13; JobName = $14
 		if (groupname != "" && Group != groupname) continue
 		if (JobName == "") JobName = "(None)"
-		if (JobArrayID != JobID) arrayjobs++
 
-		# The job information to be printed
-		JobInfo = JobID " " User
+		# The job information to be printed.  Array jobs are shown as JobID(JobArrayID).
+		isarrayjob = (JobArrayID != JobID)
+		JobInfo = JobID (isarrayjob ? "(" JobArrayID ")" : "") " " User
 		if (printaccount == 1) JobInfo = JobInfo "(" Account ")"
 		JobInfo = JobInfo " "
 		if (printgres == 1) JobInfo = JobInfo jobgpus(TresAlloc) " "
@@ -375,26 +375,12 @@ BEGIN {
 				partitions[n] = Partition
 			else if (partitions[n] != Partition)
 				multipartitions[n] = "+"
+			if (isarrayjob) arrayjobnode[n] = 1
 			if (User == username) selecteduser[n] = 1
 			if (Group == groupname) selectedgroup[n] = 1
 		}
 	}
 	close(squeue)
-
-	#####################################################################################
-	# Print the column header
-
-	JobInfo = (arrayjobs > 0) ? "JobID(JobArrayID)" : "JobID"
-	JobInfo = JobInfo ((printaccount == 1) ? " User(Account)" : " User")
-	if (printgres == 1) JobInfo = JobInfo " GRES/job"
-	if (printjobname == 1) JobInfo = JobInfo " JobName"
-	if (printjobstarttime == 1) JobInfo = JobInfo " StartTime"
-	if (printjobendtime == 1) JobInfo = JobInfo " EndTime"
-	if (printtimeused == 1) JobInfo = JobInfo " TimeUsed"
-	JobInfo = JobInfo " | ..."
-	header = "%-*s %15s %8s %7s %8s %8s %8s  " ((printgres == 1) ? "%5s " : "%s") "%s\n"
-	printf(header, hostnamelength, "Hostname", "Partition", "Node", "Num_CPU", "CPUload", "Memsize", "Freemem", (printgres == 1) ? "GRES/" : "", "Joblist")
-	printf(header, hostnamelength, "", "", "State", "Use/Tot", "(15min)", "(MB)", "(MB)", (printgres == 1) ? "used " : "", JobInfo)
 }
 
 {
@@ -489,13 +475,35 @@ BEGIN {
 	#####################################################################################
 	# Print the node
 
+	# Print the node (in the END section, after the header)
+
 	printed[node] = 1
+	if (node in arrayjobnode) arrayjobs_printed++
 	if (printjobendtime == 1 && numjobs[node] > 1) jobs[node] = jobs[node] "| LASTJOB=" NodeLastEndTime[node]
-	printf("%-*s %15s ", hostnamelength, node, partition)
-	printf("%s%7s%1s%s ", color["state"], state, flag["state"], NORMAL)
-	printf("%s%3d%s %3d ", color["cpu"], allocated_cores, NORMAL, total_cores)
-	printf("%s%7.2f%1s%s ", color["load"], cpuload, flag["load"], NORMAL)
-	printf("%s%8d %s%8d%1s%s ", color["mem"], memory, color["freemem"], freemem, flag["freemem"], NORMAL)
-	if (printgres == 1) printf("%2d/%-2d ", availgpus, usedgpus)
-	printf("%s%s%1s%s\n", color["job"], jobs[node], flag["job"], NORMAL)
+	line = sprintf("%-*s %15s ", hostnamelength, node, partition)
+	line = line sprintf("%s%7s%1s%s ", color["state"], state, flag["state"], NORMAL)
+	line = line sprintf("%s%3d%s %3d ", color["cpu"], allocated_cores, NORMAL, total_cores)
+	line = line sprintf("%s%7.2f%1s%s ", color["load"], cpuload, flag["load"], NORMAL)
+	line = line sprintf("%s%8d %s%8d%1s%s ", color["mem"], memory, color["freemem"], freemem, flag["freemem"], NORMAL)
+	if (printgres == 1) line = line sprintf("%2d/%-2d ", availgpus, usedgpus)
+	output[++nlines] = line sprintf("%s%s%1s%s", color["job"], jobs[node], flag["job"], NORMAL)
+}
+
+END {
+	#####################################################################################
+	# Print the column header, and then the nodes.  The header shows "(JobArrayID)"
+	# only if a printed node runs array jobs.
+
+	JobInfo = (arrayjobs_printed > 0) ? "JobID(JobArrayID)" : "JobID"
+	JobInfo = JobInfo ((printaccount == 1) ? " User(Account)" : " User")
+	if (printgres == 1) JobInfo = JobInfo " GRES/job"
+	if (printjobname == 1) JobInfo = JobInfo " JobName"
+	if (printjobstarttime == 1) JobInfo = JobInfo " StartTime"
+	if (printjobendtime == 1) JobInfo = JobInfo " EndTime"
+	if (printtimeused == 1) JobInfo = JobInfo " TimeUsed"
+	JobInfo = JobInfo " | ..."
+	header = "%-*s %15s %8s %7s %8s %8s %8s  " ((printgres == 1) ? "%5s " : "%s") "%s\n"
+	printf(header, hostnamelength, "Hostname", "Partition", "Node", "Num_CPU", "CPUload", "Memsize", "Freemem", (printgres == 1) ? "GRES/" : "", "Joblist")
+	printf(header, hostnamelength, "", "", "State", "Use/Tot", "(15min)", "(MB)", "(MB)", (printgres == 1) ? "used " : "", JobInfo)
+	for (i = 1; i <= nlines; i++) print output[i]
 }'
