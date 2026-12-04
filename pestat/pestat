@@ -240,10 +240,10 @@ nfilters=$(( (flaglevel > 0) + (free_mem_less >= 0) + (free_mem_more >= 0) ))
 # Check the node selection and determine the width of the hostname column
 
 sinfo_options="$all_partitions $partition $hostlist $statelist"
-nodelist=$(sinfo -h -N $sinfo_options -O NodeList:30) || die "sinfo returned with an error message"
+nodelist=$(sinfo -h -N $sinfo_options -O NodeList:) || die "sinfo returned with an error message"
 
-# The longest hostname, with a minimum of 8 (the width of the NODELIST header) and a maximum of 20
-hostnamelength=$(tr -d '[:blank:]' <<< "$nodelist" | wc --max-line-length)
+# The longest hostname, with a minimum of 8 (the width of the "Hostname" header) and a maximum of 20
+hostnamelength=$(wc --max-line-length <<< "$nodelist")
 if (( hostnamelength < 8 )); then
 	hostnamelength=8
 elif (( hostnamelength > 20 )); then
@@ -268,8 +268,8 @@ do
 	awk_variables+=(-v "$name=${!name}")
 done
 
-# Column width 30 hopefully suffices to separate the columns
-sinfo -h -N $sinfo_options -O "NodeList:30,Partition:30,CPUsState:30,CPUsLoad:30,Memory:30,FreeMem:30,StateCompact:30,Threads:30,Gres:30,GresUsed:30" |
+# The -O fields are printed at full length, separated by the " " suffix (like squeue below)
+sinfo -h -N $sinfo_options -O "NodeList: ,Partition: ,CPUsState: ,CPUsLoad: ,Memory: ,FreeMem: ,StateCompact: ,Threads: ,Gres: ,GresUsed:" |
 	sort_partitions | awk "${awk_variables[@]}" '
 
 #####################################################################################
