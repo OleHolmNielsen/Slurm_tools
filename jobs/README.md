@@ -345,7 +345,12 @@ Energy consumed:    99 kWh (358.11 MJ)
                     Note: This is the energy of the entire nodes, which were shared with 5 other job(s)
                     (Mixed node state), so it is not the energy of this job alone
 ```
-Note: The SLUID (*Slurm Lexicographically-sortable Unique ID*) job field was added in Slurm 24.11.
+Note: The SLUID (*Slurm Lexicographically-sortable Unique ID*) job field was added in Slurm 24.11,
+and the ``sacct`` field ``Exclusive`` was added in Slurm 26.05.
+``jobeff`` only requests these fields if they are listed by ``sacct --helpformat``, so it also works with older Slurm versions.
+Without SLUID support the ``Job SLUID`` line is omitted (and a SLUID cannot be given as the argument).
+Without the ``Exclusive`` field, ``jobeff`` cannot tell whether a job had its nodes to itself,
+so it checks whether other jobs ran on the same nodes, as for non-exclusive jobs.
 
 ### jobmail
 

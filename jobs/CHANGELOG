@@ -1,3 +1,14 @@
+Date: 07 December 2026
+----------------------
+
+jobeff:
+
+* jobeff failed with "sacct: error: Invalid field requested" on Slurm 25.11 and older,
+  because the sacct field Exclusive was only added in Slurm 26.05 (and SLUID in 24.11).
+  These fields are now only requested if "sacct --helpformat" lists them.
+  Without SLUID the "Job SLUID" line is omitted, and without Exclusive the energy note
+  is based on the other jobs found on the same nodes.
+
 Date: 04 December 2026
 ----------------------
 

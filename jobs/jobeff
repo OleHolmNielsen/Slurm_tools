@@ -8,6 +8,7 @@
 # Notes:
 # 1. The SLUID (Slurm Lexicographically-sortable Unique ID) parameter was added in 24.11,
 #    see https://slurm.schedmd.com/squeue.html#OPT_Sluid
+#    The sacct field Exclusive was added in 26.05. Both fields are only used if sacct has them.
 # 2. The sacct command used here needs to connect to slurmdbd,
 #    so please verify network and firewall settings.
 #
@@ -143,7 +144,23 @@ privileged=0
 
 # The job line is the first one without a ".step" suffix. (Not using sacct -X,
 # as TotalCPU then no longer includes the CPU time of the steps.)
-job_fields=JobID,JobIDRaw,SLUID,User,Group,State,Cluster,Partition,NodeList,AllocCPUS,AllocNodes,AllocTRES,TotalCPU,ElapsedRaw,ExitCode,Submit,Start,End,ConsumedEnergyRaw,Exclusive
+# The job fields as FIELD:VARIABLE pairs, in the order they are read into the variables.
+job_columns="JobID:id JobIDRaw:raw_id SLUID:sluid User:user Group:group State:state Cluster:cluster
+	Partition:partition NodeList:nodelist AllocCPUS:ncpus AllocNodes:nnodes AllocTRES:alloc TotalCPU:totalcpu
+	ElapsedRaw:walltime ExitCode:exitcode Submit:submit Start:start End:end ConsumedEnergyRaw:energy Exclusive:exclusive"
+# Fields that older Slurm versions do not have: SLUID (added in 24.11) and Exclusive (added in 26.05).
+# sacct fails with "Invalid field requested" for an unknown field, so these are only requested if
+# "sacct --helpformat" (which does not contact the Slurm database) lists them. Otherwise the variable is empty.
+optional_fields="SLUID Exclusive"
+sacct_fields=" $(sacct --helpformat 2>/dev/null | tr -s ' \t' '\n\n' | paste -sd' ') "
+job_fields="" job_vars=()
+for column in $job_columns
+do
+	fname=${column%%:*}
+	[[ " $optional_fields " == *" $fname "* && $sacct_fields != *" $fname "* ]] && continue
+	job_fields+=${job_fields:+,}$fname
+	job_vars+=("${column#*:}")
+done
 # sacct fails (non-zero exit status, error message on stderr) when the Slurm database is not responding.
 # The times are printed in the standard format YYYY-MM-DDTHH:MM:SS, which is also used in sacct queries below.
 export SLURM_TIME_FORMAT=standard
@@ -174,7 +191,7 @@ then
 	echo "Error: Job $jobid not found among the jobs visible to you." >&2
 	exit 2
 fi
-IFS='|' read -r id raw_id sluid user group state cluster partition nodelist ncpus nnodes alloc totalcpu walltime exitcode submit start end energy exclusive _ _ _ workdir <<< "$job"
+IFS='|' read -r "${job_vars[@]}" _ _ _ workdir <<< "$job"
 state=${state%% *}			# "CANCELLED by 123" -> "CANCELLED"
 
 # Statistics are available for running jobs (so far) and for jobs that have ended.
@@ -229,7 +246,7 @@ echo
 printf "%-${label_width}s %s\n" "Parameter" "Value" "---------" "-----"	# Column headings, aligned as in field()
 field "Job ID" "$raw_id"
 [[ $id == *_* ]] && field "Array Job ID" "$id"
-field "Job SLUID" "$sluid"
+[ -n "$sluid" ] && field "Job SLUID" "$sluid"
 field "Cluster" "$cluster"
 field "Partition" "$partition"
 field "NodeList" "$nodelist"
