@@ -9,6 +9,8 @@ jobeff:
   Without SLUID the "Job SLUID" line is omitted, and without Exclusive the energy note
   is based on the other jobs found on the same nodes.
 
+* Print the Slurm account of the job in a new "Account" line after the "User/Group" line.
+
 Date: 04 December 2026
 ----------------------
 

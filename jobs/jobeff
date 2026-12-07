@@ -145,7 +145,7 @@ privileged=0
 # The job line is the first one without a ".step" suffix. (Not using sacct -X,
 # as TotalCPU then no longer includes the CPU time of the steps.)
 # The job fields as FIELD:VARIABLE pairs, in the order they are read into the variables.
-job_columns="JobID:id JobIDRaw:raw_id SLUID:sluid User:user Group:group State:state Cluster:cluster
+job_columns="JobID:id JobIDRaw:raw_id SLUID:sluid User:user Group:group Account:account State:state Cluster:cluster
 	Partition:partition NodeList:nodelist AllocCPUS:ncpus AllocNodes:nnodes AllocTRES:alloc TotalCPU:totalcpu
 	ElapsedRaw:walltime ExitCode:exitcode Submit:submit Start:start End:end ConsumedEnergyRaw:energy Exclusive:exclusive"
 # Fields that older Slurm versions do not have: SLUID (added in 24.11) and Exclusive (added in 26.05).
@@ -255,6 +255,7 @@ field "NodeList" "$nodelist"
 fullname=$(getent passwd "$user" 2>/dev/null | cut -d: -f5 | cut -d, -f1)
 fullname=${fullname//&/${user^}}
 field "User/Group" "$user/$group${fullname:+ ($fullname)}"
+field "Account" "${account:-n/a}"
 field "WorkDir" "${workdir:-n/a}"
 if [ $running -eq 1 ]
 then
