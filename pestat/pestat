@@ -453,8 +453,8 @@ BEGIN {
 		else if (cpuload > ideal_load_max + cpuload_delta2 || cpuload < ideal_load_min - cpuload_delta2)
 			setflag("load", 2)
 		# Blink only for nodes running jobs: Slurm reports the 15-minute load average, so
-		# idle, planned and booting nodes may have a significant load for a while after the last job
-		if (color["load"] == RED && cpuload > cpuload_blink * ideal_load_max && state !~ /^(idle|boot|plnd)/)
+		# idle, planned, completing and booting nodes may have a significant load for a while after the last job
+		if (color["load"] == RED && cpuload > cpuload_blink * ideal_load_max && state !~ /^(idle|boot|plnd|comp)/)
 			color["load"] = BLINKRED
 		if (flag["load"] == "*") color["cpu"] = GREEN
 
