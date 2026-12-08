@@ -65,6 +65,13 @@ local default_nodes=1			-- Number of nodes if none was requested
 local default_tasks=1			-- Number of tasks if none was requested
 local interactive_max_time=240	-- Default maximum time in minutes for all interactive jobs
 
+-- Special case: Some nodes in the partition small_mem_partition have only 192 GB of RAM,
+-- so jobs requesting more than max_mem_per_gpu memory (MB) per GPU with --mem
+-- must be submitted to the partition big_mem_partition (nodes with 768 GB RAM) instead.
+local small_mem_partition="sm3090el9"
+local big_mem_partition="sm3090el9_768"
+local max_mem_per_gpu=40*1024	-- 40 GB in MB (formatted with %.0f/%g, so any value is safe with Lua 5.3)
+
 --
 -- Define functions to be used
 --
@@ -499,13 +506,6 @@ local function gpus_in_tres (tres)
 	end
 	return numgpu
 end
-
--- Special case: Some nodes in the partition small_mem_partition have only 192 GB of RAM,
--- so jobs requesting more than max_mem_per_gpu memory (MB) per GPU with --mem
--- must be submitted to the partition big_mem_partition (nodes with 768 GB RAM) instead.
-local small_mem_partition="sm3090el9"
-local big_mem_partition="sm3090el9_768"
-local max_mem_per_gpu=40*1024	-- 40 GB in MB (formatted with %.0f/%g, so any value is safe with Lua 5.3)
 
 -- Return the total number of GPUs requested by the job, or nil if no GPUs are requested.
 -- --mem is per node, so the GPU count is the total for all the job's nodes.
