@@ -335,11 +335,11 @@ fi
 # Get and process Slurm accounting records
 
 # Get length of strings for sacct formatting
-if [[ "$usernamelength" != "" ]]
+if [[ "$ulen" != "" ]]
 then
 	ulen="%${#username}"
 fi
-if [[ "$groupnamelength" != "" ]]
+if [[ "$glen" != "" ]]
 then
 	glen="%${#groupname}"
 fi
@@ -347,7 +347,7 @@ fi
 # Report time in seconds:
 export SLURM_TIME_FORMAT="%s"
 # Request job data
-export FORMAT="JobID,User${ulen},Group${glen},Partition,AllocNodes,AllocCPUS,AllocTRES,Submit,Eligible,Start,End,ElapsedRAW,CPUTimeRAW,State,ConsumedEnergyRaw,WorkDir"
+export FORMAT="JobID,User${ulen},Group${glen},Account,Partition,AllocNodes,AllocCPUS,AllocTRES,Submit,Eligible,Start,End,ElapsedRAW,CPUTimeRAW,State,ConsumedEnergyRaw,WorkDir"
 # Request job states: CAncelled, ReQueued, CompleteD, Failed, TimeOut, PReempted, Out_Of_Memory
 export STATE="ca,rq,cd,f,to,pr,oom"
 
@@ -380,7 +380,10 @@ BEGIN {
 	COMMAND="cat " PARENTFILE
 	while (COMMAND | getline ) {
 		n = split($0,b,":")	# Split PARENTFILE line into fields
-		if (n >= 2) parentgroup[b[1]] = b[2]	
+		if (n >= 2) {
+			accountlist[b[1]] = b[1]	# The Slurm Account name
+			parentgroup[b[1]] = b[2]	# The Slurm Parent Account name
+		}
 	}
 }
 {
@@ -388,12 +391,17 @@ BEGIN {
 	JobID	= $1		# JobID
 	user	= $2		# User name
 	group	= $3		# Group name
+	account	= $4		# Slurm Account name
+	# The user may have defined a secondary group as his UNIX group,
+	# but we force this into our accounting setup, namely:
+	# If the job UNIX Group name does not exist in PARENTFILE, then set group = account
+	if (accountlist[group] == "") group = account
 	if (PARENTGROUPS == 1)
-		group = parentgroup[$3]	# Use Parent groups in stead of groups
-	part	= $4		# Slurm partition name for this job
-	allocnodes = $5		# Number of nodes allocated
-	alloccpus = $6		# Total number of CPUs allocated (>= allocnodes)
-	alloctres = $7		# TRES resources (GPUs etc.) allocated
+		group = parentgroup[group]	# Use Parent groups in stead of groups
+	part	= $5		# Slurm partition name for this job
+	allocnodes = $6		# Number of nodes allocated
+	alloccpus = $7		# Total number of CPUs allocated (>= allocnodes)
+	alloctres = $8		# TRES resources (GPUs etc.) allocated
 	# Usage of resources: cpus or nodes (TRES/GPU is below)
 	if (CPUUSAGE == 1)
 		usage = alloccpus
@@ -401,17 +409,17 @@ BEGIN {
 		usage = allocnodes
 	else
 		usage = 0
-	submit	= $8		# submit time
-	eligible= $9		# eligible time
+	submit	= $9		# submit time
+	eligible= $10		# eligible time
 	if (eligible == "Unknown") eligible = submit
-	start	= $10		# Job start time in epoch seconds
-	end	= $11		# Job end time in epoch seconds
+	start	= $11		# Job start time in epoch seconds
+	end	= $12		# Job end time in epoch seconds
 	if (start == "Unknown" || start == "None") start = end
 	wall	= end - start
-	elapsed	= $12		# Job elapsed CPU time in seconds
+	elapsed	= $13		# Job elapsed CPU time in seconds
 	if (elapsed <= 0) next	# Skip jobs with zero elapsed time
-	cputime	= $13		# CPU time in seconds
-	state	= $14		# Job state
+	cputime	= $14		# CPU time in seconds
+	state	= $15		# Job state
 	wait	= start - eligible
 	if (wait < 0) wait = 0	# Should not happen
 
@@ -437,13 +445,13 @@ BEGIN {
 	# Total energy consumed by a job, in joules. 
 	# BEWARE: If multiple jobs share a node, we cannot assign an energy to each individual job but only the total energy!
 	# Therefore the energy usage may be accounted for multiple times!
-	joules	= $15
+	joules	= $16
 	# Incorrect astronomically large joules numbers may occur, see https://support.schedmd.com/show_bug.cgi?id=20207
 	# The acct_gather_energy/ipmi issues were fixed in Slurm 24.11
 	if (joules == "" || joules > 10*giga) joules = 0
 	# Check sanity of joules: Must be less than elapsed*maxpower Watts
 	if (joules > elapsed * maxpower) joules = 0
-	jobworkdir	= $16	# Job working directory
+	jobworkdir	= $17	# Job working directory
 
 	# Cluster TOTAL accounting
 	totaljobs++
