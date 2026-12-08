@@ -21,8 +21,10 @@
 #
 # Environment variables may override the automatic choices, for example:
 #   ACCOUNT=camdvip P_GPU=a100el9 ./test_job_submit.sh
-# Variables: ACCOUNT P_CPU P_WHOLE P_BIG P_BIGMEM P_GPU P_GPU2 GPU_TYPE
+# Variables: ACCOUNT P_CPU P_WHOLE P_BIG P_BIGMEM P_GPU P_GPU2 GPU_TYPE P_SMALLMEM P_SMALLMEM_BIG MAX_MEM_PER_GPU
 #            BIGMEM_PATTERN (xeon32) BIGMEM_MIN_MEM (700000 MB) INTERACTIVE_MAX_TIME (240 minutes)
+# P_SMALLMEM, P_SMALLMEM_BIG and MAX_MEM_PER_GPU (MB) default to small_mem_partition, big_mem_partition
+# and max_mem_per_gpu in job_submit.lua (the --mem limit per GPU in the GPU partition with 192 GB nodes).
 #
 # NOTE: Run this script as a normal user: job_submit.lua does not check any jobs submitted by root.
 
@@ -38,7 +40,7 @@ VERBOSE=0
 LUA_FILE=""
 
 usage() {
-	sed -n '3,27p' "$0" | sed 's/^# \{0,1\}//'
+	sed -n '3,29p' "$0" | sed 's/^# \{0,1\}//'
 	exit "${1:-0}"
 }
 
@@ -77,13 +79,25 @@ if [ ${#PATTERNS[@]} -eq 0 ]; then
 	exit 1
 fi
 
-# Print the value of a numeric setting such as "local maxargc=10" in job_submit.lua
+# Print the value of a numeric setting such as "local maxargc=10" or "local max_mem_per_gpu=40*1024"
+# (a product of integers) in job_submit.lua
 lua_setting() {
-	sed -En "s/^[[:space:]]*(local[[:space:]]+)?$1[[:space:]]*=[[:space:]]*([0-9]+).*/\2/p" "$LUA_FILE" | head -1
+	local value
+	value=$(sed -En "s/^[[:space:]]*(local[[:space:]]+)?$1[[:space:]]*=[[:space:]]*([0-9]+([[:space:]]*\*[[:space:]]*[0-9]+)*).*/\2/p" \
+		"$LUA_FILE" | head -1)
+	[ -n "$value" ] && echo $((value))
+}
+# Print the value of a string setting such as 'local small_mem_partition="sm3090el9"' in job_submit.lua
+lua_string() {
+	sed -En "s/^[[:space:]]*(local[[:space:]]+)?$1[[:space:]]*=[[:space:]]*\"([^\"]*)\".*/\2/p" "$LUA_FILE" | head -1
 }
 # Limits of the job script arguments in check_arg_list()
 MAXARGC=$(lua_setting maxargc)
 MAXARGLEN=$(lua_setting maxarglen)
+# The --mem limit per GPU in the partition with 192 GB nodes in check_gpus()
+SMALLMEM_PARTITION=$(lua_string small_mem_partition)
+SMALLMEM_BIG_PARTITION=$(lua_string big_mem_partition)
+MAX_MEM_PER_GPU=${MAX_MEM_PER_GPU:-$(lua_setting max_mem_per_gpu)}
 
 # Print "pattern numcores entirenode num_gpus" for a partition name (the first pattern which begins the name,
 # as in find_partition() in job_submit.lua), or return 1 if the partition is not listed in job_submit.lua
@@ -242,6 +256,12 @@ P_BIG=${P_BIG:-$big}
 P_BIGMEM=${P_BIGMEM:-$bigmem}
 P_GPU=${P_GPU:-$gpu}
 P_GPU2=${P_GPU2:-$gpu2}
+# The partition with 192 GB nodes and the partition with 768 GB nodes (only if they exist and are usable)
+P_SMALLMEM=${P_SMALLMEM-$SMALLMEM_PARTITION}
+P_SMALLMEM_BIG=${P_SMALLMEM_BIG-$SMALLMEM_BIG_PARTITION}
+[ -n "$P_SMALLMEM" ] && ! usable "$P_SMALLMEM" "$ACCOUNT" && P_SMALLMEM=""
+[ -n "$P_SMALLMEM_BIG" ] && ! usable "$P_SMALLMEM_BIG" "$ACCOUNT" && P_SMALLMEM_BIG=""
+[ -z "$MAX_MEM_PER_GPU" ] && P_SMALLMEM=""
 read -r _ C_WHOLE _ _ <<< "$(pattern_of "$P_WHOLE")"
 read -r _ C_BIGMEM _ _ <<< "$(pattern_of "$P_BIGMEM")"
 read -r _ C_GPU _ G_GPU <<< "$(pattern_of "$P_GPU")"
@@ -464,6 +484,7 @@ echo
 echo "Selected partitions for the tests:"
 echo "  P_CPU=$P_CPU ($C_CPU cores)  P_WHOLE=$P_WHOLE ($C_WHOLE cores)  P_BIG=$P_BIG  P_BIGMEM=$P_BIGMEM ($C_BIGMEM cores)"
 echo "  P_GPU=$P_GPU  P_GPU2=$P_GPU2  GPU_TYPE=$GPU_TYPE"
+echo "  P_SMALLMEM=$P_SMALLMEM  P_SMALLMEM_BIG=$P_SMALLMEM_BIG  MAX_MEM_PER_GPU=${MAX_MEM_PER_GPU:-(not found)} MB"
 echo "Script argument limits in job_submit.lua: maxargc=${MAXARGC:-(not found)} maxarglen=${MAXARGLEN:-(not found)}"
 if [ -z "$P_GPU" ]; then
 	echo "  NOTE: No GPU partition is usable by account ${ACCOUNT:-default}, set ACCOUNT=... to test GPU partitions"
@@ -546,16 +567,42 @@ if have "GPU partition tests" P_GPU; then
 		expect accept "--gres=gpu:$GPU_TYPE:1" -p "$P_GPU" -n 1 --gres=gpu:"$GPU_TYPE":1
 	fi
 	expect reject "--gpus=1 in GPU and CPU partitions" -p "$P_GPU,$P_CPU" -n 1 --gpus=1
-	# Policy: --mem, --mem-per-cpu and --mem-per-gpu are not permitted in GPU partitions, request CPUs and GPUs instead
-	expect reject "--mem=10G in GPU partition $P_GPU" -p "$P_GPU" -n 1 --gpus=1 --mem=10G
-	expect reject "--mem-per-cpu=4G in GPU partition $P_GPU" -p "$P_GPU" -n 1 --gpus=1 --mem-per-cpu=4G
-	expect reject "--mem-per-gpu=10G in GPU partition $P_GPU" -p "$P_GPU" -n 1 --gpus=1 --mem-per-gpu=10G
+	# Memory requests are permitted in GPU partitions (but see the special case P_SMALLMEM below)
+	expect accept "--mem=10G in GPU partition $P_GPU" -p "$P_GPU" -n 1 --gpus=1 --mem=10G
+	expect accept "--mem-per-cpu=4G in GPU partition $P_GPU" -p "$P_GPU" -n 1 --gpus=1 --mem-per-cpu=4G
+	expect accept "--mem-per-gpu=10G in GPU partition $P_GPU" -p "$P_GPU" -n 1 --gpus=1 --mem-per-gpu=10G
 	expect accept "No --mem in GPU partition $P_GPU (memory from CPUs and GPUs)" -p "$P_GPU" -n 8 --gpus=1
 	expect accept "--mem=10G in CPU partition $P_CPU" -p "$P_CPU" -n 1 --mem=10G
 	expect accept "--mem-per-cpu=4G in CPU partition $P_CPU" -p "$P_CPU" -n 1 --mem-per-cpu=4G
 fi
 if have "--mem in the second GPU partition" P_GPU P_GPU2; then
-	expect reject "--mem=10G in GPU partitions $P_GPU,$P_GPU2" -p "$P_GPU,$P_GPU2" -n 1 --gpus=1 --mem=10G
+	expect accept "--mem=10G in GPU partitions $P_GPU,$P_GPU2" -p "$P_GPU,$P_GPU2" -n 1 --gpus=1 --mem=10G
+fi
+# Special case: some nodes in P_SMALLMEM have only 192 GB of RAM, so --mem must not exceed
+# MAX_MEM_PER_GPU times the number of GPUs (--mem is per node, the GPUs are counted for all nodes)
+if have "--mem per GPU in the partition with 192 GB nodes" P_SMALLMEM; then
+	M=$MAX_MEM_PER_GPU
+	expect accept "--mem=${M}M with 1 GPU in $P_SMALLMEM (the limit)" -p "$P_SMALLMEM" -n 1 --gpus=1 --mem=${M}M
+	expect reject "--mem=$((M + 1024))M with 1 GPU in $P_SMALLMEM" -p "$P_SMALLMEM" -n 1 --gpus=1 --mem=$((M + 1024))M
+	expect accept "--mem=$((2 * M))M with --gres=gpu:2 in $P_SMALLMEM" \
+		-p "$P_SMALLMEM" -n 1 --gres=gpu:2 --mem=$((2 * M))M
+	expect reject "--mem=$((2 * M + 1024))M with --gres=gpu:2 in $P_SMALLMEM" \
+		-p "$P_SMALLMEM" -n 1 --gres=gpu:2 --mem=$((2 * M + 1024))M
+	expect accept "--mem=$((2 * M))M with -n 2 --gpus-per-task=1 in $P_SMALLMEM" \
+		-p "$P_SMALLMEM" -n 2 --gpus-per-task=1 --mem=$((2 * M))M
+	expect reject "--mem=$((2 * M + 1024))M with -n 2 --gpus-per-task=1 in $P_SMALLMEM" \
+		-p "$P_SMALLMEM" -n 2 --gpus-per-task=1 --mem=$((2 * M + 1024))M
+	expect accept "--mem=${M}M per node with -N 2 --gpus-per-node=1 in $P_SMALLMEM" \
+		-p "$P_SMALLMEM" -N 2 -n 2 --gpus-per-node=1 --mem=${M}M
+	expect reject "--mem=${M}M per node with -N 2 --gpus=1 in $P_SMALLMEM" \
+		-p "$P_SMALLMEM" -N 2 -n 2 --gpus=1 --mem=${M}M
+	expect accept "No --mem with 1 GPU in $P_SMALLMEM" -p "$P_SMALLMEM" -n 1 --gpus=1
+	if have "--mem per GPU in the partition with 768 GB nodes" P_SMALLMEM_BIG; then
+		expect accept "--mem=$((M + 1024))M with 1 GPU in $P_SMALLMEM_BIG" \
+			-p "$P_SMALLMEM_BIG" -n 1 --gpus=1 --mem=$((M + 1024))M
+		expect reject "--mem=$((M + 1024))M with 1 GPU in $P_SMALLMEM_BIG,$P_SMALLMEM" \
+			-p "$P_SMALLMEM_BIG,$P_SMALLMEM" -n 1 --gpus=1 --mem=$((M + 1024))M
+	fi
 fi
 if have "Two GPU partitions" P_GPU P_GPU2; then
 	expect accept "--gpus=1 in two GPU partitions" -p "$P_GPU,$P_GPU2" -n 1 --gpus=1

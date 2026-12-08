@@ -500,6 +500,36 @@ local function gpus_in_tres (tres)
 	return numgpu
 end
 
+-- Special case: Some nodes in the partition small_mem_partition have only 192 GB of RAM,
+-- so jobs requesting more than max_mem_per_gpu memory (MB) per GPU with --mem
+-- must be submitted to the partition big_mem_partition (nodes with 768 GB RAM) instead.
+local small_mem_partition="sm3090el9"
+local big_mem_partition="sm3090el9_768"
+local max_mem_per_gpu=40*1024	-- 40 GB in MB (formatted with %.0f/%g, so any value is safe with Lua 5.3)
+
+-- Return the total number of GPUs requested by the job, or nil if no GPUs are requested.
+-- --mem is per node, so the GPU count is the total for all the job's nodes.
+-- With --gpus-per-socket the number of sockets is unknown, so we count 1 socket per node (a lower bound).
+local function total_gpus (job_desc)
+	local num_nodes = job_desc.min_nodes
+	if num_nodes == slurm.NO_VAL then
+		num_nodes = 1
+	end
+	local num_tasks = job_desc.num_tasks
+	if num_tasks == nil or num_tasks == slurm.NO_VAL then
+		num_tasks = 1
+	end
+	local multiplier = { tres_per_job=1, tres_per_node=num_nodes, tres_per_socket=num_nodes, tres_per_task=num_tasks }
+	local total = nil
+	for field, mult in pairs(multiplier) do
+		local numgpu = gpus_in_tres(job_desc[field])
+		if numgpu ~= nil then
+			total = math.max(total or 0, numgpu * mult)
+		end
+	end
+	return total
+end
+
 -- Check if GPU and CPU partitions are used correctly:
 -- Jobs in GPU partitions must request 1 or more GPUs, and jobs in CPU partitions must not request GPUs.
 -- GPUs may be requested by --gres=gpu:N or --gpus-per-node (tres_per_node), --gpus (tres_per_job),
@@ -538,6 +568,26 @@ local function check_gpus (job_desc, part_list, submit_uid, log_prefix)
 			slurm.log_user(partitions_page)
 			slurm.log_user(script_error)
 			return slurm.ESLURM_INVALID_GRES
+		elseif pjob == small_mem_partition and gpus_requested and job_desc.min_mem_per_node ~= nil then
+			-- Special case: --mem must not exceed max_mem_per_gpu times the number of GPUs
+			local num_nodes = job_desc.min_nodes
+			if num_nodes == slurm.NO_VAL then
+				num_nodes = 1
+			end
+			local numgpus = total_gpus(job_desc)
+			local max_mem = max_mem_per_gpu * numgpus
+			if job_desc.min_mem_per_node * num_nodes > max_mem then
+				slurm.log_info("%s: user %s %s --mem=%.0f MB on %u nodes exceeds %u GPUs * %.0f MB in partition %s",
+					log_prefix, userinfo, badstring, job_desc.min_mem_per_node, num_nodes, numgpus, max_mem_per_gpu, pjob)
+				slurm.log_user("WARNING: Some nodes in the partition %s have only 192 GB of RAM memory", pjob)
+				slurm.log_user("Your job requested --mem=%.0f MB per node on %u node(s) with %u GPU(s),",
+					job_desc.min_mem_per_node, num_nodes, numgpus)
+				slurm.log_user("which is more than %g GB per GPU (%.0f MB in total)", max_mem_per_gpu / 1024, max_mem)
+				slurm.log_user("Please submit the job to the partition %s instead, which has nodes with 768 GB RAM",
+					big_mem_partition)
+				slurm.log_user(script_error)
+				return slurm.ESLURM_INVALID_TASK_MEMORY
+			end
 		end
 	end
 	return slurm.SUCCESS
