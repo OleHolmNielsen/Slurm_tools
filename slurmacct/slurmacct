@@ -363,41 +363,41 @@ BEGIN {
 	NODEUSAGE=ENVIRON["NODEUSAGE"]
 	TRESGPU=ENVIRON["TRESGPU"]
 	workdir=ENVIRON["workdir"]
-	totaljobs=0
-	giga=1000000000
-	# Maximum possible node power (Watt)
-	maxpower = 20000
-	kWh=3600000	# 1 kilo-Watt-hour (kWh) is this many Joules
-	# First get the list of user full names from /etc/passwd lines
+	# Set some parameters
+	giga=1000000000		# 10**9
+	maxpower = 20000	# Maximum possible node power (Watt)
+	kWh=3600000		# 1 kilo-Watt-hour (kWh) is 3600000 Joules (J)
+	# Get the list of user full names from /etc/passwd lines
 	COMMAND="getent passwd"
 	while (COMMAND | getline ) {
 		split($0,b,":")		# Split password line into fields
 		fullname[b[1]] = b[5]	# Full name b[5] of this username (b[1])
-		# print b[1], fullname[b[1]]
 	}
 	close(COMMAND)
-	# Read parent accounts from PARENTFILE (/etc/slurm/accounts.conf)
+	# Read accounts as well as parent accounts from PARENTFILE (/etc/slurm/accounts.conf)
 	COMMAND="cat " PARENTFILE
 	while (COMMAND | getline ) {
 		n = split($0,b,":")	# Split PARENTFILE line into fields
 		if (n >= 2) {
 			accountlist[b[1]] = b[1]	# The Slurm Account name
-			parentgroup[b[1]] = b[2]	# The Slurm Parent Account name
+			parentaccount[b[1]] = b[2]	# The Slurm Parent Account name
 		}
 	}
+	totaljobs=0
 }
 {
 	# Parse input data and make sanity checks
 	JobID	= $1		# JobID
 	user	= $2		# User name
-	group	= $3		# Group name
+	group	= $3		# UNIX Group name
 	account	= $4		# Slurm Account name
 	# The user may have defined a secondary group as his UNIX group,
 	# but we force this into our accounting setup, namely:
-	# If the job UNIX Group name does not exist in PARENTFILE, then set group = account
+	# If the job UNIX Group name does not exist in PARENTFILE, 
+	# then it is invalid as a Slurm account, and we set group=account in stead
 	if (accountlist[group] == "") group = account
 	if (PARENTGROUPS == 1)
-		group = parentgroup[group]	# Use Parent groups in stead of groups
+		group = parentaccount[group]	# Use Parent groups in stead of groups
 	part	= $5		# Slurm partition name for this job
 	allocnodes = $6		# Number of nodes allocated
 	alloccpus = $7		# Total number of CPUs allocated (>= allocnodes)
@@ -511,7 +511,7 @@ BEGIN {
 				w1 = wallusagesum[ug]
 				w2 = wallusagetotal
 				group = usergroup[ug]
-				parent = parentgroup[group]	# Parent account
+				parent = parentaccount[group]	# Parent account
 				group = group "(" parent ")"	# Append (parent)
 				printf(format, usernamegroup[ug], group,
 					jobs[ug], w1/3600, 100*w1/w2, joulesused[ug]/kWh,
@@ -546,7 +546,7 @@ BEGIN {
 
 		for (group in groupname) {
 			grname = groupname[group]
-			grandparent = parentgroup[group]	# Grandparent account
+			grandparent = parentaccount[group]	# Grandparent account
 			grname = grname "(" grandparent ")"	# Append (grandparent)
 			w1 = group_wallusagesum[group]
 			w2 = wallusagetotal
