@@ -77,6 +77,20 @@ function set_reporttype()
 	reporttype="$1"
 }
 
+# Set end_time to the date $1 (YYYY-MM-DD), but not later than midnight this morning,
+# so that today's jobs are left out of a month or year which has not yet ended.
+function set_end_time()
+{
+	local today
+	today=$(date +%F)
+	if [[ "$1" > "$today" ]]
+	then
+		end_time=$(date -d "$today" +%m%d%y)
+	else
+		end_time=$(date -d "$1" +%m%d%y)
+	fi
+}
+
 # Select an entire month. The argument is any date string accepted by "date -d"
 # which lies within the month.
 function select_month()
@@ -84,7 +98,7 @@ function select_month()
 	local firstday
 	firstday=$(date -d "$1" +%Y-%m-01) || error "Invalid month: $1"
 	start_time=$(date -d "$firstday" +%m%d%y)
-	end_time=$(date -d "$firstday + 1 month" +%m%d%y)
+	set_end_time "$(date -d "$firstday + 1 month" +%F)"
 	REPORT_NAME=$(date -d "$firstday" +%B_%Y)
 }
 
@@ -133,8 +147,9 @@ while getopts "p:u:g:s:e:r:m:W:Y:cywGPCTNhn" option; do
 				error "Invalid year: $OPTARG"
 			fi
 			start_time=$(date -d "$OPTARG-01-01" +%m%d%y)
-			end_time=$(date -d "$OPTARG-01-01 + 1 year" +%m%d%y)
-			REPORT_NAME=""
+			# The report name contains the full year, also when the year has not yet ended
+			REPORT_NAME=${start_time}_$(date -d "$OPTARG-01-01 + 1 year" +%m%d%y)
+			set_end_time "$(date -d "$OPTARG-01-01 + 1 year" +%F)"
 			echo " - Select the YEAR $OPTARG from $start_time until $end_time"
 			;;
 		p )	partition="$OPTARG"
