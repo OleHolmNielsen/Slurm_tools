@@ -38,7 +38,7 @@ but there are some advantages of ```slurmacct```  over the [sreport](https://slu
 
 The list of command options are:
 ```
-Usage: slurmacct [-C|-T|-N] [-s Start_time -e End_time | -c | -y | | -w | -m monthyear | -Y yyyy ] [-p partition(s)] [-u username] [-g groupname] [-G | -P ] [-W workdir] [-r report-prefix] [-n] [-h]
+Usage: slurmacct [-C|-T|-N] [-s Start_time -e End_time | -c | -y | -w | -m monthyear | -Y yyyy ] [-p partition(s)] [-u username] [-g groupname] [-G | -P ] [-W workdir] [-r report-prefix] [-n] [-h]
 where:
         -C: Print CPU usage (Default option)
         -T: Print Trackable resource (TRES) GPU usage in stead of CPU usage
@@ -103,10 +103,10 @@ The ```topreports``` tool may be executed daily via ```crontab``` to provide upd
 and it can also be run with ```-Y``` for annual reports.
 
 ```
-Usage: topreports [-m monthyear] | -Y yyyy ] [-r report-prefix] [-h]
+Usage: topreports [-m monthyear | -Y yyyy] [-r report-prefix] [-h]
 where:
         -m: Select periods: month and year (like "november2024"), see slurmacct
-            Default periods: last-month, current-month, current-week, and current-year 
+            Default periods: last-month, current-month, last-week, and current-year
         -Y: Select an entire year yyyy (like 2025)
         -r: Report name prefix (Default PREFIX=/tmp/Top)
         -h: Print this help information
