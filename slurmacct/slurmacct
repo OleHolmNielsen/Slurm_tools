@@ -242,26 +242,11 @@ then
 	error "Unknown UNIX groupname $groupname (it does not exist)"
 fi
 
-#####################################################################################
-# Variables used by the awk script (read with ENVIRON[])
-
-CPUUSAGE=0
-NODEUSAGE=0
-TRESGPU=0
 case $reporttype in
-	CPU )	CPUUSAGE=1;  TRES="cpus" ;;
-	NODE )	NODEUSAGE=1; TRES="node" ;;
-	GPU )	TRESGPU=1;   TRES="gpus" ;;
+	CPU )	TRES="cpus" ;;
+	NODE )	TRES="node" ;;
+	GPU )	TRES="gpus" ;;
 esac
-
-ALLGROUPS=0
-PARENTGROUPS=0
-case $reportby in
-	"GROUPS" )		ALLGROUPS=1 ;;
-	"PARENT GROUPS" )	ALLGROUPS=1; PARENTGROUPS=1 ;;
-esac
-
-export username groupname workdir PARENTFILE ALLGROUPS PARENTGROUPS CPUUSAGE NODEUSAGE TRESGPU
 
 #####################################################################################
 # Print the report heading
@@ -296,7 +281,7 @@ fi
 		echo " - Print only accounting data for jobs with working directory $workdir"
 	fi
 	echo
-	if (( ALLGROUPS == 0 ))
+	if [[ "$reportby" == "USERS" ]]
 	then
 		echo "Usage sorted by top users:"
 		if [[ -n "$groupname" ]]
@@ -304,9 +289,9 @@ fi
 			echo "Group name selected: $groupname"
 		fi
 		cat <<EOF
-                                         Wallclock           Energy Average Average
-Username        Group(parent)    #jobs   $TRES-hrs   Percent    kWh   #$TRES  q-hours    Full name
---------        -------------  ------- -----------  ------- ------- ------- -------  ---------
+                                             Wallclock           Energy Average Average
+    Username        Group(parent)    #jobs   $TRES-hrs   Percent    kWh   #$TRES  q-hours    Full name
+    --------        -------------  ------- -----------  ------- ------- ------- -------  ---------
 EOF
 	else
 		echo "Usage sorted by top groups:"
@@ -338,221 +323,177 @@ then
 	selection+=(--group "$groupname")
 fi
 
-# Request job data
-FORMAT="JobID,User,Group,Account,Partition,AllocNodes,AllocCPUS,AllocTRES,Submit,Eligible,Start,End,ElapsedRAW,CPUTimeRAW,State,ConsumedEnergyRaw,WorkDir"
-# Request job states: CAncelled, ReQueued, CompleteD, Failed, TimeOut, PReempted, Out_Of_Memory
+# Request job data (times in epoch seconds) and job states:
+# CAncelled, ReQueued, CompleteD, Failed, TimeOut, PReempted, Out_Of_Memory
+FORMAT="User,Group,Account,AllocNodes,AllocCPUS,AllocTRES,Submit,Eligible,Start,End,ElapsedRAW,ConsumedEnergyRaw,WorkDir"
 STATE="ca,rq,cd,f,to,pr,oom"
 
-# Get Slurm individual job accounting records using the "sacct" command (times in epoch seconds).
+# Get Slurm individual job accounting records using the "sacct" command,
+# and sum them up per user or per group with awk.
 # The output lines are sorted on column 4 in descending numerical order, then on column 3,
-# and finally alphabetically on column 1.  Column 4 is cpu-hours for users and percent for groups.
+# and finally alphabetically on column 1.  Column 4 is usage-hours for users and percent for groups.
 # LC_ALL=C ensures that upper case is sorted before lower case.
-SLURM_TIME_FORMAT="%s" sacct "${selection[@]}" -np -X -S "$start_time" -E "$end_time" -o "$FORMAT" -s "$STATE" | awk -F"|" '
-BEGIN {
-	userselect=ENVIRON["username"]
-	groupselect=ENVIRON["groupname"]
-	ALLGROUPS=ENVIRON["ALLGROUPS"]
-	PARENTGROUPS=ENVIRON["PARENTGROUPS"]
-	PARENTFILE=ENVIRON["PARENTFILE"]
-	CPUUSAGE=ENVIRON["CPUUSAGE"]
-	NODEUSAGE=ENVIRON["NODEUSAGE"]
-	TRESGPU=ENVIRON["TRESGPU"]
-	workdir=ENVIRON["workdir"]
-	# Set some parameters
-	giga=1000000000		# 10**9
-	maxpower = 20000	# Maximum possible node power (Watt)
-	kWh=3600000		# 1 kilo-Watt-hour (kWh) is 3600000 Joules (J)
-	# Get the list of user full names from /etc/passwd lines
-	COMMAND="getent passwd"
-	while (COMMAND | getline ) {
-		split($0,b,":")		# Split password line into fields
-		fullname[b[1]] = b[5]	# Full name b[5] of this username (b[1])
-	}
-	close(COMMAND)
-	# Read accounts as well as parent accounts from PARENTFILE (/etc/slurm/accounts.conf)
-	COMMAND="cat " PARENTFILE
-	while (COMMAND | getline ) {
-		n = split($0,b,":")	# Split PARENTFILE line into fields
-		if (n >= 2) {
-			accountlist[b[1]] = b[1]	# The Slurm Account name
-			parentaccount[b[1]] = b[2]	# The Slurm Parent Account name
-		}
-	}
-	totaljobs=0
-}
+SLURM_TIME_FORMAT="%s" sacct "${selection[@]}" -np -X -S "$start_time" -E "$end_time" -o "$FORMAT" -s "$STATE" |
+awk -F"|" -v reporttype="$reporttype" -v reportby="$reportby" -v userselect="$username" \
+	-v groupselect="$groupname" -v workdir="$workdir" -v parentfile="$PARENTFILE" '
+
+# Return a/b, or 0 if b is 0
+function div(a, b)
 {
-	# Parse input data and make sanity checks
-	JobID	= $1		# JobID
-	user	= $2		# User name
-	group	= $3		# UNIX Group name
-	account	= $4		# Slurm Account name
-	# The user may have defined a secondary group as his UNIX group,
-	# but we force this into our accounting setup, namely:
-	# If the job UNIX Group name does not exist in PARENTFILE, 
-	# then it is invalid as a Slurm account, and we set group=account in stead
-	if (accountlist[group] == "") group = account
-	if (PARENTGROUPS == 1)
-		group = parentaccount[group]	# Use Parent groups in stead of groups
-	part	= $5		# Slurm partition name for this job
-	allocnodes = $6		# Number of nodes allocated
-	alloccpus = $7		# Total number of CPUs allocated (>= allocnodes)
-	alloctres = $8		# TRES resources (GPUs etc.) allocated
-	# Usage of resources: cpus or nodes (TRES/GPU is below)
-	if (CPUUSAGE == 1)
-		usage = alloccpus
-	else if (NODEUSAGE == 1)
-		usage = allocnodes
-	else
-		usage = 0
-	submit	= $9		# submit time
-	eligible= $10		# eligible time
-	if (eligible == "Unknown") eligible = submit
-	start	= $11		# Job start time in epoch seconds
-	end	= $12		# Job end time in epoch seconds
-	if (start == "Unknown" || start == "None") start = end
-	wall	= end - start
-	elapsed	= $13		# Job elapsed CPU time in seconds
-	if (elapsed <= 0) next	# Skip jobs with zero elapsed time
-	cputime	= $14		# CPU time in seconds
-	state	= $15		# Job state
-	wait	= start - eligible
-	if (wait < 0) wait = 0	# Should not happen
+	return (b != 0) ? a/b : 0
+}
 
-	#
-	# GPU accounting:
-	#
-	#   AllocTRES requires AccountingStorageTRES=gres/gpu in slurm.conf
-	#   Parse the alloctres field and look for gres/gpu=XX number of gpus field
-	#     Example: billing=4,cpu=2,gres/gpu:rtx3090=1,gres/gpu=1,mem=4000M,node=1
-	ngpus = 0	# The number of GPUs allocated
-	if (TRESGPU > 0 && alloctres != "" && split(alloctres, array, ",") > 0) {
-		for (i in array) {
-			if (gsub("gres/gpu=", "", array[i]) == 1)
-				ngpus = array[i]
+# Return the full name of a user from the passwd database
+function fullname(user,    cmd, line, field)
+{
+	if (!(user in fullnames)) {
+		fullnames[user] = ""
+		if (user != "") {
+			cmd = "getent passwd " user
+			if ((cmd | getline line) > 0) {
+				split(line, field, ":")
+				fullnames[user] = field[5]
+			}
+			close(cmd)
 		}
-		delete array
-		if (ngpus == 0) next	# Skip jobs that used zero GPUs
-		# When TRESGPU > 0 we set "usage" to "ngpus" (the number of GPUs used)
-		# in stead of cpus or nodes:
-		usage = ngpus
+	}
+	return fullnames[user]
+}
+
+BEGIN {
+	maxpower = 20000	# Maximum possible power per node (Watt)
+	kWh = 3600000		# 1 kilo-Watt-hour (kWh) is 3600000 Joules (J)
+
+	# Read the Slurm accounts and their parent accounts from the PARENTFILE
+	# (lines of the form account:parent:...)
+	while ((getline line < parentfile) > 0) {
+		if (split(line, field, ":") >= 2)
+			parentaccount[field[1]] = field[2]
+	}
+	close(parentfile)
+}
+
+{
+	user		= $1	# User name
+	group		= $2	# UNIX group name
+	account		= $3	# Slurm account name
+	allocnodes	= $4	# Number of nodes allocated
+	alloccpus	= $5	# Number of CPUs allocated
+	alloctres	= $6	# TRES allocated, like: billing=4,cpu=2,gres/gpu:rtx3090=1,gres/gpu=1,mem=4000M,node=1
+	submit		= $7	# Submit time
+	eligible	= $8	# Eligible time
+	start		= $9	# Start time
+	end		= $10	# End time
+	elapsed		= $11	# Elapsed time in seconds
+	joules		= $12	# Energy consumed by the job
+	jobworkdir	= $13	# Job working directory
+
+	if (elapsed <= 0) next	# Skip jobs with zero elapsed time
+
+	# The user may have selected a secondary UNIX group which is not a Slurm account
+	# in the PARENTFILE.  Then use the Slurm account of the job as its group.
+	if (!(group in parentaccount)) group = account
+	if (reportby == "PARENT GROUPS") group = parentaccount[group]
+
+	# The number of resources used: CPUs, nodes or GPUs
+	if (reporttype == "CPU")
+		usage = alloccpus
+	else if (reporttype == "NODE")
+		usage = allocnodes
+	else {
+		# AllocTRES contains gres/gpu=N if AccountingStorageTRES=gres/gpu in slurm.conf
+		usage = 0
+		n = split(alloctres, tres, ",")
+		for (i = 1; i <= n; i++)
+			if (tres[i] ~ /^gres\/gpu=/)
+				usage = substr(tres[i], length("gres/gpu=") + 1) + 0
+		if (usage == 0) next	# Skip jobs without GPUs
 	}
 
-	# Total energy consumed by a job, in joules. 
-	# BEWARE: If multiple jobs share a node, we cannot assign an energy to each individual job but only the total energy!
-	# Therefore the energy usage may be accounted for multiple times!
-	joules	= $16
-	# Incorrect astronomically large joules numbers may occur, see https://support.schedmd.com/show_bug.cgi?id=20207
-	# The acct_gather_energy/ipmi issues were fixed in Slurm 24.11
-	if (joules == "" || joules > 10*giga) joules = 0
-	# Check sanity of joules: Must be less than elapsed*maxpower Watts
-	if (joules > elapsed * maxpower) joules = 0
-	jobworkdir	= $17	# Job working directory
+	if (eligible == "Unknown") eligible = submit
+	if (start == "Unknown" || start == "None") start = end
+	wall = end - start		# Wall-clock time in seconds
+	usagetime = usage * wall	# Resource time, like CPU-seconds
+	wait = start - eligible		# Time waiting in the queue
+	if (wait < 0) wait = 0		# Should not happen
 
-	# Cluster TOTAL accounting
+	# BEWARE: If multiple jobs share a node, we cannot assign an energy to each individual job
+	# but only the total energy!  Therefore the energy usage may be accounted for multiple times!
+	# Incorrect astronomically large values may occur, see https://support.schedmd.com/show_bug.cgi?id=20207
+	# (the acct_gather_energy/ipmi issues were fixed in Slurm 24.11), so discard any value
+	# which corresponds to more than maxpower Watts per node.
+	if (joules == "" || joules > elapsed * allocnodes * maxpower) joules = 0
+
+	# Cluster totals of all jobs
 	totaljobs++
+	totalusagetime += usagetime
+	totalwall += wall
 	totalwait += wait
-	wallusagetotal += usage*wall
-	wallsecs += wall
+	totaljoules += joules
 
-	# Check if this job matches selection criteria
+	# Select jobs
 	if (userselect != "" && user != userselect) next
 	if (groupselect != "" && group != groupselect) next
-	if (workdir != "" && jobworkdir !~ workdir) next
+	if (workdir != "" && index(jobworkdir, workdir) == 0) next
 
-	# User accounting (a user may belong to several groups)
-	usernamegroup[user,group] = user
-	fullnamegroup[user,group] = fullname[user]
-	usergroup[user,group] = group
-	jobs[user,group]++
-	wallusagesum[user,group] += usage*wall
-	walltimesum[user,group] += wall
-	joulesused[user,group] += joules
-	waittime[user,group] += wait
+	# Totals of the selected jobs
+	seljobs++
+	selusagetime += usagetime
+	selwall += wall
+	selwait += wait
+	seljoules += joules
 
-	# Group accounting
-	groupname[group]=group
-	group_jobs[group]++
-	group_wallusagesum[group] += usage*wall
-	group_walltimesum[group] += wall
-	group_waittime[group] += wait
-	groupjoulesused[group] += joules
-	totaljoules += joules
-} END {
-	# Some average values
-	if (totaljobs > 0)
-		totalwaitaverage = totalwait/totaljobs
+	# Sums per user and group (a user may run jobs in several groups), or per group
+	if (reportby == "USERS")
+		key = user SUBSEP group
 	else
-		totalwaitaverage = 0
-	if (wallsecs > 0) {
-		wallusageaverage = wallusagetotal/wallsecs
-	} else {
-		wallusageaverage = 0
-	}
-	# Usage in hours
-	wallusagehours = wallusagetotal / 3600
-	wallhours = wallsecs / 3600
+		key = group
+	jobs[key]++
+	usagetimesum[key] += usagetime
+	wallsum[key] += wall
+	waitsum[key] += wait
+	joulessum[key] += joules
+}
 
-	if (ALLGROUPS == 0) {
-		#
-		# Per-user accounting
-		# -------------------
-		format = "%8.8s %20.20s %8d  %10.1f  %7.2f %7.0f %7.2f %7.2f  %s\n"
-		groupjobs = 0
-		grouphours = 0
-		groupjoules = 0
-		for (ug in usernamegroup) {
-			if (length(groupselect) > 0 && usergroup[ug] != groupselect) continue
-			if (wallusagetotal > 0 && jobs[ug] > 0 && walltimesum[ug] > 0)
-				w1 = wallusagesum[ug]
-				w2 = wallusagetotal
-				group = usergroup[ug]
-				parent = parentaccount[group]	# Parent account
-				group = group "(" parent ")"	# Append (parent)
-				printf(format, usernamegroup[ug], group,
-					jobs[ug], w1/3600, 100*w1/w2, joulesused[ug]/kWh,
-					w1/walltimesum[ug], waittime[ug]/jobs[ug]/3600, fullnamegroup[ug])
-			groupjobs += jobs[ug]
-			groupusagehours += wallusagesum[ug]/3600
-			grouphours += walltimesum[ug]/3600
-			groupwait += waittime[ug]
-			groupjoules += groupjoulesused[ug]
-			usercount++
+END {
+	if (reportby == "USERS") {
+		format = "%12s %20s %8d  %10.1f  %7.2f %7.0f %7.2f %7.2f  %s\n"
+		for (key in jobs) {
+			if (wallsum[key] == 0) continue
+			split(key, k, SUBSEP)
+			user = k[1]
+			group = k[2]
+			printf(format, user, group "(" parentaccount[group] ")",
+				jobs[key], usagetimesum[key]/3600, div(100*usagetimesum[key], totalusagetime),
+				joulessum[key]/kWh, div(usagetimesum[key], wallsum[key]),
+				waitsum[key]/jobs[key]/3600, fullname(user))
+			if (!(user in users)) {
+				users[user] = 1
+				nusers++
+			}
 		}
-		# Print out total usage
-		totalusers = "Number of users: " usercount
-		avg = wallusageaverage
-		wtot = wallusagehours
-		g = groupusagehours
-		printf(format, "TOTAL", "(All)", totaljobs, wtot, 100, totaljoules/kWh,
-			avg, totalwaitaverage/3600, totalusers)
-		# Print out group usage
-		if (length(groupselect) > 0 && groupjobs > 0 && wtot > 0 && grouphours > 0 && groupjobs > 0)
-			printf(format, "GROUP", groupselect, groupjobs, g,
-				100*g/wtot, groupjoules/kWh,
-				g/grouphours, groupwait/groupjobs/3600, "")
+		printf(format, "TOTAL", "(All)",
+			totaljobs, totalusagetime/3600, 100,
+			totaljoules/kWh, div(totalusagetime, totalwall),
+			div(totalwait, totaljobs)/3600, "Number of users: " (nusers + 0))
+		if (groupselect != "" && seljobs > 0)
+			printf(format, "GROUP", groupselect,
+				seljobs, selusagetime/3600, div(100*selusagetime, totalusagetime),
+				seljoules/kWh, div(selusagetime, selwall),
+				selwait/seljobs/3600, "")
 	} else {
-		#
-		# Per-group accounting
-		# --------------------
 		format = "%20s %8d  %10.1f  %7.2f %7.0f  %7.2f %7.2f\n"
-		# Sort arrays by element values:
-		# https://www.gnu.org/software/gawk/manual/html_node/Controlling-Scanning.html
-		PROCINFO["sorted_in"] = "@ind_num_desc"
-
-		for (group in groupname) {
-			grname = groupname[group]
-			grandparent = parentaccount[group]	# Grandparent account
-			grname = grname "(" grandparent ")"	# Append (grandparent)
-			w1 = group_wallusagesum[group]
-			w2 = wallusagetotal
-			if (group_jobs[group] > 0 && group_walltimesum[group] > 0)
-				printf(format, grname,
-					group_jobs[group], w1/3600, 100*w1/w2, groupjoulesused[group]/kWh,
-					w1/group_walltimesum[group], group_waittime[group]/group_jobs[group]/3600)
+		for (group in jobs) {
+			if (wallsum[group] == 0) continue
+			printf(format, group "(" parentaccount[group] ")",
+				jobs[group], usagetimesum[group]/3600, div(100*usagetimesum[group], totalusagetime),
+				joulessum[group]/kWh, div(usagetimesum[group], wallsum[group]),
+				waitsum[group]/jobs[group]/3600)
 		}
-		avg = wallusageaverage
-		wtot = wallusagehours
-		printf(format, "TOTAL", totaljobs, wtot, 100, totaljoules/kWh, avg, totalwaitaverage/3600)
+		printf(format, "TOTAL",
+			totaljobs, totalusagetime/3600, 100,
+			totaljoules/kWh, div(totalusagetime, totalwall),
+			div(totalwait, totaljobs)/3600)
 	}
 } ' | LC_ALL=C sort -r -n -k 4 -k 3 -k 1d >> "$REPORT"
 

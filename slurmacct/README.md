@@ -83,13 +83,13 @@ CPU usage report by USERS
  - Partition(s) selected: xeon40el8
 
 Usage sorted by top users:
-                                         Wallclock           Energy Average Average
-Username        Group(parent)    #jobs   cpus-hrs   Percent    kWh   #cpus  q-hours    Full name
---------        -------------  ------- -----------  ------- ------- ------- -------  ---------
-   TOTAL                (All)    22812   7597623.0   100.00   89757   52.82   17.39  Number of users: 81
-   user1        camdvip(camd)      402    792609.3    10.43   10181  120.00  347.77  Fullname 1
-   user2    ecsvip(batteries)     1689    774121.1    10.19    8713   40.00   17.57  Fullname 2
-   user3    ecsvip(batteries)      388    618520.5     8.14    6742   40.00  100.74  Fullname 3
+                                             Wallclock           Energy Average Average
+    Username        Group(parent)    #jobs   cpus-hrs   Percent    kWh   #cpus  q-hours    Full name
+    --------        -------------  ------- -----------  ------- ------- ------- -------  ---------
+       TOTAL                (All)    22812   7597623.0   100.00   89757   52.82   17.39  Number of users: 81
+       user1        camdvip(camd)      402    792609.3    10.43   10181  120.00  347.77  Fullname 1
+       user2    ecsvip(batteries)     1689    774121.1    10.19    8713   40.00   17.57  Fullname 2
+       user3    ecsvip(batteries)      388    618520.5     8.14    6742   40.00  100.74  Fullname 3
   ...
 ```
 
