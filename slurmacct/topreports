@@ -40,7 +40,6 @@ periods=(last-month current-month last-week current-year)
 line="--------------------------------------------------------------------------------"
 
 export PATH=$PATH:/usr/local/bin:/usr/local/sbin
-export TIMEFORMAT=' - Time: %R seconds'
 
 # Process options
 while getopts "m:Y:r:h" option; do
@@ -88,19 +87,65 @@ function has_gpus()
 	return 1
 }
 
+# The current time in microseconds
+function now_us()
+{
+	echo "${EPOCHREALTIME/./}"
+}
+
+# Format a time interval of $1 microseconds as seconds with 3 decimals
+function seconds()
+{
+	printf "%d.%03d" $(( $1 / 1000000 )) $(( $1 / 1000 % 1000 ))
+}
+
+# Format a time interval of $1 microseconds as hours, minutes and seconds
+function hms()
+{
+	local s=$(( $1 / 1000000 ))
+	printf "%dh %02dm %02ds" $(( s / 3600 )) $(( s / 60 % 60 )) $(( s % 60 ))
+}
+
+# Statistics for the summary
+nreports=0
+failed_reports=()	# Descriptions of reports where slurmacct failed
+report_files=()		# Report files created
+report_times=()		# Lines "microseconds|description" for each report
+period_times=()		# Lines "description|microseconds" for each period
+
 # Run one slurmacct report: $1 is the report title, the remaining arguments are slurmacct options.
 # The first report for a partition creates a new report file, the following reports are appended to it.
 function run_report()
 {
-	local title="$1"
+	local description="$1 report for $partition_description"
 	shift
+	local start output status file elapsed
 	echo
-	echo "$title report for $partition_description"
-	time slurmacct "${header_opts[@]}" "$@" "${partition_opts[@]}" "${period_opts[@]}" -r "$report_prefix"
+	echo "$description"
+	start=$(now_us)
+	output=$(slurmacct "${header_opts[@]}" "$@" "${partition_opts[@]}" "${period_opts[@]}" -r "$report_prefix")
+	status=$?
+	elapsed=$(( $(now_us) - start ))
+	echo "$output"
+	echo " - Time: $(seconds $elapsed) seconds"
 	header_opts=(-n)
+
+	(( nreports++ ))
+	report_times+=("$elapsed|$description, $period_description")
+	if (( status != 0 ))
+	then
+		failed_reports+=("$description, $period_description (exit code $status)")
+	fi
+	file=$(sed -n 's/^Report generated to file //p' <<< "$output")
+	if [[ -n "$file" ]]
+	then
+		report_files+=("$file")
+	fi
 }
 
 clustername=$(scontrol show config | awk '/^ClusterName/ {print $3}')
+start_date=$(date "+%F %T")
+start_time=$(now_us)
 
 cat <<EOF
 $line
@@ -120,6 +165,7 @@ do
 		month )		period_opts=(-m "$monthyear");	period_description="The month/year $monthyear" ;;
 		year )		period_opts=(-Y "$selectyear");	period_description="The year $selectyear" ;;
 	esac
+	period_start=$(now_us)
 	# The empty string "" selects all partitions in the cluster
 	for partitions in "" "${partitionlist[@]}"
 	do
@@ -152,4 +198,48 @@ EOF
 		run_report "GROUP CPUs" -G -C
 		run_report "USER CPUs" -C
 	done
+	period_times+=("$period_description|$(( $(now_us) - period_start ))")
 done
+
+#####################################################################################
+# Print a summary
+
+total_time=$(( $(now_us) - start_time ))
+cat <<EOF
+$line
+
+Summary of cluster $clustername usage statistics
+ - Started:     $start_date
+ - Finished:    $(date "+%F %T")
+ - Total time:  $(seconds $total_time) seconds ($(hms $total_time))
+ - Reports:     $nreports slurmacct reports in ${#report_files[@]} report files, ${#failed_reports[@]} failed
+ - Average:     $(seconds $(( total_time / (nreports > 0 ? nreports : 1) ))) seconds per report
+
+Time per period:
+EOF
+for p in "${period_times[@]}"
+do
+	printf "  %10s seconds  %s\n" "$(seconds "${p##*|}")" "${p%%|*}"
+done
+
+echo
+echo "Slowest reports:"
+printf "%s\n" "${report_times[@]}" | sort -t'|' -k1,1nr | head -5 | while IFS='|' read -r us description
+do
+	printf "  %10s seconds  %s\n" "$(seconds "$us")" "$description"
+done
+
+if (( ${#failed_reports[@]} > 0 ))
+then
+	echo
+	echo "Failed reports:"
+	printf "  %s\n" "${failed_reports[@]}"
+fi
+
+echo
+echo "Report files:"
+printf "  %s\n" "${report_files[@]}"
+echo "$line"
+
+# Exit with an error code if any report failed (useful when run from crontab)
+(( ${#failed_reports[@]} == 0 ))
