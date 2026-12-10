@@ -122,7 +122,6 @@ function hms()
 # Statistics for the summary
 nreports=0
 unchecked_gpus=()	# Partition groups that could not be checked for GPUs
-failed_reports=()	# Descriptions of reports where slurmacct failed
 report_files=()		# Report files created
 report_times=()		# Lines "microseconds|description" for each report
 period_times=()		# Lines "description|microseconds" for each period
@@ -144,12 +143,16 @@ function run_report()
 	echo " - Time: $(seconds $elapsed) seconds"
 	header_opts=(-n)
 
-	(( nreports++ ))
-	report_times+=("$elapsed|$description, $period_description")
 	if (( status != 0 ))
 	then
-		failed_reports+=("$description, $period_description (exit code $status)")
+		# Most likely the Slurm database is not responding: Stop now rather than
+		# continue making reports with missing or bad data
+		echo "ERROR: slurmacct failed with exit code $status for the $description, $period_description" >&2
+		echo "ERROR: Stopping topreports now (the reports generated so far are: ${report_files[*]:-none})" >&2
+		exit 1
 	fi
+	(( nreports++ ))
+	report_times+=("$elapsed|$description, $period_description")
 	file=$(sed -n 's/^Report generated to file //p' <<< "$output")
 	if [[ -n "$file" ]]
 	then
@@ -241,7 +244,7 @@ Summary of cluster $clustername usage statistics
  - Started:     $start_date
  - Finished:    $(date "+%F %T")
  - Total time:  $(seconds $total_time) seconds ($(hms $total_time))
- - Reports:     $nreports slurmacct reports in ${#report_files[@]} report files, ${#failed_reports[@]} failed
+ - Reports:     $nreports slurmacct reports in ${#report_files[@]} report files
  - Average:     $(seconds $(( total_time / (nreports > 0 ? nreports : 1) ))) seconds per report
 
 Time per period:
@@ -265,17 +268,7 @@ then
 	printf "  %s\n" "${unchecked_gpus[@]}"
 fi
 
-if (( ${#failed_reports[@]} > 0 ))
-then
-	echo
-	echo "Failed reports:"
-	printf "  %s\n" "${failed_reports[@]}"
-fi
-
 echo
 echo "Report files:"
 printf "  %s\n" "${report_files[@]}"
 echo "$line"
-
-# Exit with an error code if any report failed (useful when run from crontab)
-(( ${#failed_reports[@]} == 0 ))

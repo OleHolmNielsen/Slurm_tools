@@ -68,6 +68,12 @@ function error()
 	exit 1
 }
 
+# Exit with an error if a Slurm database command ($1) failed with exit code $2
+function db_error()
+{
+	error "The command $1 failed with exit code $2, is the Slurm database (slurmdbd) responding?"
+}
+
 # Select the report type, making sure that -C, -N and -T are not combined
 function set_reporttype()
 {
@@ -237,14 +243,16 @@ do
 	fi
 done
 
-if [[ -n "$username" && -z "$(sacctmgr -p -n show assoc where users="$username")" ]]
+# Check the user and account names (a database error must not be reported as an unknown name)
+if [[ -n "$username" ]]
 then
-	error "Unknown Slurm username $username"
+	assoc=$(sacctmgr -p -n show assoc where users="$username") || db_error sacctmgr $?
+	[[ -n "$assoc" ]] || error "Unknown Slurm username $username"
 fi
-
-if [[ -n "$accountname" && -z "$(sacctmgr -p -n show account where name="$accountname")" ]]
+if [[ -n "$accountname" ]]
 then
-	error "Unknown Slurm account $accountname"
+	assoc=$(sacctmgr -p -n show account where name="$accountname") || db_error sacctmgr $?
+	[[ -n "$assoc" ]] || error "Unknown Slurm account $accountname"
 fi
 
 case $reporttype in
@@ -258,11 +266,17 @@ esac
 
 REPORT="${REPORT_PREFIX}${REPORT_NAME}"
 
+# The report is first written to a temporary file, which is copied to the REPORT file at the end,
+# so that the REPORT file is not changed if any of the Slurm database commands fail.
+TMPREPORT=$(mktemp) || error "Cannot create a temporary file"
+trap 'rm -f "$TMPREPORT"' EXIT
+
 if (( printheader ))
 then
-	# Print a sreport header (overwrite any existing file)
+	# Print a sreport header
 	# Change the date/time format for readability (formats in "man strftime")
-	SLURM_TIME_FORMAT="%d-%b-%Y_%R" sreport cluster utilization start="$start_time" end="$end_time" -t percent > "$REPORT"
+	SLURM_TIME_FORMAT="%d-%b-%Y_%R" sreport cluster utilization start="$start_time" end="$end_time" -t percent > "$TMPREPORT" ||
+		db_error sreport $?
 fi
 
 {
@@ -306,7 +320,7 @@ EOF
      ---------------  ------- -----------  ------- -------  ------- -------
 EOF
 	fi
-} >> "$REPORT"
+} >> "$TMPREPORT"
 
 #####################################################################################
 # Get and process Slurm accounting records
@@ -498,11 +512,23 @@ END {
 			totaljoules/kWh, div(totalusagetime, totalwall),
 			div(totalwait, totaljobs)/3600)
 	}
-} ' | LC_ALL=C sort -r -n -k 4 -k 3 -k 1d >> "$REPORT"
+} ' | LC_ALL=C sort -r -n -k 4 -k 3 -k 1d >> "$TMPREPORT"
+status=("${PIPESTATUS[@]}")
+if (( status[0] != 0 ))
+then
+	db_error sacct "${status[0]}"
+elif (( status[1] != 0 || status[2] != 0 ))
+then
+	error "Processing the sacct records failed (exit codes awk=${status[1]}, sort=${status[2]})"
+fi
 
+# All Slurm database commands succeeded: Write the REPORT file
 if (( printheader ))
 then
+	# Overwrite any existing file
+	cat "$TMPREPORT" > "$REPORT" || error "Cannot write the report file $REPORT"
 	echo "Report generated to file $REPORT"
 else
+	cat "$TMPREPORT" >> "$REPORT" || error "Cannot write the report file $REPORT"
 	echo "Report appended to file $REPORT"
 fi
