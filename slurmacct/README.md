@@ -7,11 +7,9 @@ allowing much more flexibility in the reports.
 
 The tools are:
 
-```
-slurmacct
-topreports
-jobacctstats
-```
+[slurmacct](slurmacct)
+[topreports](topreports)
+[jobacctstats](jobacctstats)
 
 slurmacct tool
 --------------
@@ -38,7 +36,9 @@ but there are some advantages of ```slurmacct```  over the [sreport](https://slu
 
 The list of command options are:
 ```
-Usage: slurmacct [-C|-T|-N] [-s Start_time -e End_time | -c | -y | -w | -m monthyear | -Y yyyy ] [-p partition(s)] [-u username] [-a account] [-G | -P ] [-W workdir] [-r report-prefix] [-n] [-h]
+Usage: slurmacct [-C|-T|-N] [-s Start_time -e End_time | -c | -y | -w | -m monthyear | -Y yyyy ] 
+         [-p partition(s)] [-u username] [-a account] [-G | -P ] [-W workdir] [-r report-prefix]
+         [-n] [-h]
 where:
         -C: Print CPU usage (Default option)
         -T: Print Trackable resource (TRES) GPU usage in stead of CPU usage
