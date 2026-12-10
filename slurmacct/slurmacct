@@ -522,6 +522,24 @@ then
 	error "Processing the sacct records failed (exit codes awk=${status[1]}, sort=${status[2]})"
 fi
 
+# Warn if sacct found no jobs although sreport shows that the cluster was in use.
+# This may happen if this host is not allowed to read the jobs of other users from the
+# Slurm database: then sacct returns no jobs without reporting an error.
+# Only check reports of all CPU or NODE usage, because zero jobs may be correct
+# for a selected partition, user, account or workdir, or for GPU usage.
+totaljobs=$(awk '$1 == "TOTAL" {print ($2 == "(All)") ? $3 : $2}' "$TMPREPORT")
+if [[ "$totaljobs" == 0 && "$reporttype" != "GPU" && -z "$partition$username$accountname$workdir" ]]
+then
+	allocated=$(sreport -n -P cluster utilization start="$start_time" end="$end_time" -t minutes format=Allocated) ||
+		db_error sreport $?
+	if (( ${allocated:-0} > 0 ))
+	then
+		warning="WARNING: sacct found no jobs, but sreport shows $allocated allocated CPU-minutes in the cluster during this period. Is this host allowed to read the jobs of all users from the Slurm database?"
+		echo "$warning" >&2
+		printf "\n%s\n" "$warning" >> "$TMPREPORT"
+	fi
+fi
+
 # All Slurm database commands succeeded: Write the REPORT file
 if (( printheader ))
 then
