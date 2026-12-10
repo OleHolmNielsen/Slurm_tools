@@ -344,6 +344,8 @@ function div(a, b)
 }
 
 # Return the full name of a user from the passwd database
+# Note: awk has no local variables, so cmd, line and field are declared as extra
+# function parameters (by awk convention after extra spaces), which callers omit.
 function fullname(user,    cmd, line, field)
 {
 	if (!(user in fullnames)) {
