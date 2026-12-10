@@ -90,7 +90,7 @@ function has_gpus()
 # The current time in microseconds
 function now_us()
 {
-	echo "${EPOCHREALTIME/./}"
+	date +%s%6N
 }
 
 # Format a time interval of $1 microseconds as seconds with 3 decimals
