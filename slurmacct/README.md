@@ -5,11 +5,8 @@ Generate top user and Slurm account accounting statistics from Slurm as a supple
 [sreport](https://slurm.schedmd.com/sreport.html) command,
 allowing much more flexibility in the reports.
 
-The tools are:
-
-[slurmacct](slurmacct)
-[topreports](topreports)
-[jobacctstats](jobacctstats)
+The tools are [slurmacct](slurmacct), [topreports](topreports), and [jobacctstats](jobacctstats)
+which are described below.
 
 slurmacct tool
 --------------
