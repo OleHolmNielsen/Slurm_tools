@@ -71,7 +71,7 @@ function error()
 # Exit with an error if a Slurm database command ($1) failed with exit code $2
 function db_error()
 {
-	error "The command $1 failed with exit code $2, is the Slurm database (slurmdbd) responding?"
+	error "The command $1 failed with exit code $2, see its error message above"
 }
 
 # Select the report type, making sure that -C, -N and -T are not combined
