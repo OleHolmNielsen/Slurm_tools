@@ -21,7 +21,12 @@ EOF
 # Directory name and report file name prefix:
 # PREFIX=<top-directory-name>/Top
 PREFIX=/tmp/Top
+
 # Partition list: overlapping partitions are comma-separated so they will be reported together
+# IMPORTANT: The partitions in the list may include historical partitions which were used
+# in the past but have now been renamed or even deleted as the Slurm cluster gets upgraded.
+# However, the Slurm database may still contain such historical partitions,
+# and our reports should include these also in order to print accurate reports.
 partitionlist=(
 	xeon24el8,xeon24el8_512,xeon24el8_test,xeon24el9,xeon24el9_512,xeon24el9_test,xeon24
 	xeon32_4096,xeon32_week,xeon32el9,xeon32el9_week
@@ -73,17 +78,25 @@ while getopts "m:Y:r:h" option; do
 done
 shift $((OPTIND-1))
 
-# Return true if any partition in the comma-separated list $1 has GPU TRES resources
+# Check if any partition in the comma-separated list $1 has GPU TRES resources.
+# Return 0 if GPUs were found, 1 if not, and 2 if none of the partitions exist
+# in the current Slurm configuration (historical partitions only), so GPUs could not be checked.
 function has_gpus()
 {
-	local p
+	local p config found=0
 	for p in ${1//,/ }
 	do
-		if scontrol show partition "$p" | grep TRES | grep -q gres/gpu
+		config=$(scontrol show partition "$p" 2> /dev/null) || continue
+		found=1
+		if grep TRES <<< "$config" | grep -q gres/gpu
 		then
 			return 0
 		fi
 	done
+	if [[ -n "$1" ]] && (( found == 0 ))
+	then
+		return 2
+	fi
 	return 1
 }
 
@@ -108,6 +121,7 @@ function hms()
 
 # Statistics for the summary
 nreports=0
+unchecked_gpus=()	# Partition groups that could not be checked for GPUs
 failed_reports=()	# Descriptions of reports where slurmacct failed
 report_files=()		# Report files created
 report_times=()		# Lines "microseconds|description" for each report
@@ -119,7 +133,7 @@ function run_report()
 {
 	local description="$1 report for $partition_description"
 	shift
-	local start output status file elapsed
+	local start output status elapsed
 	echo
 	echo "$description"
 	start=$(now_us)
@@ -188,7 +202,10 @@ Generating reports for $partition_description (report name=$report_prefix) durin
 $line
 EOF
 		header_opts=()
-		if has_gpus "$partitions"
+		file=""		# Set by run_report when the report file is created
+		has_gpus "$partitions"
+		gpu_status=$?
+		if (( gpu_status == 0 ))
 		then
 			run_report "PARENT GROUP TRES GPU" -P -T
 			run_report "GROUP TRES GPU" -G -T
@@ -197,6 +214,18 @@ EOF
 		run_report "PARENT GROUP CPUs" -P -C
 		run_report "GROUP CPUs" -G -C
 		run_report "USER CPUs" -C
+		if (( gpu_status == 2 ))
+		then
+			# Historical partitions only: Insert a warning at the top of the report file
+			warning="WARNING: None of the partitions $partitions exist in the current Slurm configuration, so they were not checked for GPUs, and no GPU reports were made"
+			echo
+			echo "$warning"
+			unchecked_gpus+=("$partitions")
+			if [[ -n "$file" ]]
+			then
+				sed -i "1i $warning\\n" "$file"
+			fi
+		fi
 	done
 	period_times+=("$period_description|$(( $(now_us) - period_start ))")
 done
@@ -228,6 +257,13 @@ printf "%s\n" "${report_times[@]}" | sort -t'|' -k1,1nr | head -5 | while IFS='|
 do
 	printf "  %10s seconds  %s\n" "$(seconds "$us")" "$description"
 done
+
+if (( ${#unchecked_gpus[@]} > 0 ))
+then
+	echo
+	echo "Historical partitions not in the current Slurm configuration (not checked for GPUs, no GPU reports made):"
+	printf "  %s\n" "${unchecked_gpus[@]}"
+fi
 
 if (( ${#failed_reports[@]} > 0 ))
 then
