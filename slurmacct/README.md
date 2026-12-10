@@ -14,10 +14,9 @@ slurmacct
 The [slurmacct](slurmacct) tool generates a report where
 specific start and end Time/Date for the report may be selected.
 The default period is the last full month.
-
 The ```-c``` option selects the current month until today, and ```-w``` selects the last week.
 
-A specific user, Slurm account or node partition may be selected.
+A specific user, a Slurm account, or compute node partition may be selected.
 
 Output lines are sorted in order of decreasing usage, so it's easy to identify top users and accounts.
 
@@ -25,7 +24,8 @@ The [sreport](https://slurm.schedmd.com/sreport.html) command can show a top use
 ```
 sreport user top start=0101 end=0110 TopCount=50 -t hourper --tres=cpu,gpu
 ```
-but there are some advantages of ```slurmacct```  over the [sreport](https://slurm.schedmd.com/sreport.html) command:
+but there are some advantages of [slurmacct](slurmacct)  over the
+[sreport](https://slurm.schedmd.com/sreport.html) command:
 
 * Partition specific accounting is possible.
 * Average CPU count (job parallelism) is printed.
