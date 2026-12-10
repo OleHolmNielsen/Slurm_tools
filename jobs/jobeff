@@ -317,7 +317,7 @@ field "Memory Efficiency" "$(calc %.2f "$allocated ? $used / $allocated * 100 : 
 if (( ${task_ave:-0} > 0 && ${task_max:-0} > task_ave ))
 then
 	field "Please note" "The task which had the largest memory consumption"
-	field "" "differs by $(calc %.2f "$task_max / $task_ave * 100")% from the average task max memory consumption"
+	field "" "differs by $(calc %.2f "($task_max - $task_ave) / $task_ave * 100")% from the average task max memory consumption"
 fi
 
 ### GPU report (if any were allocated)
