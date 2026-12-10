@@ -1,7 +1,7 @@
 Slurm accounting report tools
 -----------------------------
 
-Generate top user and group accounting statistics from Slurm as a supplement to the
+Generate top user and Slurm account accounting statistics from Slurm as a supplement to the
 [sreport](https://slurm.schedmd.com/sreport.html) command,
 allowing much more flexibility in the reports.
 
@@ -21,9 +21,9 @@ The default period is the last full month.
 
 The ```-c``` option selects the current month until today, and ```-w``` selects the last week.
 
-A specific user, group or node partition may be selected.
+A specific user, Slurm account or node partition may be selected.
 
-Output lines are sorted in order of decreasing usage, so it's easy to identify top users and groups.
+Output lines are sorted in order of decreasing usage, so it's easy to identify top users and accounts.
 
 The [sreport](https://slurm.schedmd.com/sreport.html) command can show a top user report:
 ```
@@ -38,7 +38,7 @@ but there are some advantages of ```slurmacct```  over the [sreport](https://slu
 
 The list of command options are:
 ```
-Usage: slurmacct [-C|-T|-N] [-s Start_time -e End_time | -c | -y | -w | -m monthyear | -Y yyyy ] [-p partition(s)] [-u username] [-g groupname] [-G | -P ] [-W workdir] [-r report-prefix] [-n] [-h]
+Usage: slurmacct [-C|-T|-N] [-s Start_time -e End_time | -c | -y | -w | -m monthyear | -Y yyyy ] [-p partition(s)] [-u username] [-a account] [-G | -P ] [-W workdir] [-r report-prefix] [-n] [-h]
 where:
         -C: Print CPU usage (Default option)
         -T: Print Trackable resource (TRES) GPU usage in stead of CPU usage
@@ -52,9 +52,10 @@ where:
         -Y yyyy: Select the entire year yyyy (like "2025")
         -p partition(s): Select only Slurm partion <partition>[,partition2,...]
         -u username: Print only user <username> 
-        -g groupname: Print only users in UNIX group <groupname>
-        -G: Print only groupwise summed accounting data
-        -P: Print only Parent group summed accounting data
+        -a account: Print only jobs in Slurm account <account>
+        -g account: Deprecated alias for -a
+        -G: Print only accountwise summed accounting data
+        -P: Print only Parent account summed accounting data
         -W directory: Print only jobs with this string in the job WorkDir
         -r: Report name prefix
         -n: No header information is printed (append to existing report)
@@ -84,8 +85,8 @@ CPU usage report by USERS
 
 Usage sorted by top users:
                                              Wallclock           Energy Average Average
-    Username        Group(parent)    #jobs   cpus-hrs   Percent    kWh   #cpus  q-hours    Full name
-    --------        -------------  ------- -----------  ------- ------- ------- -------  ---------
+    Username      Account(parent)    #jobs   cpus-hrs   Percent    kWh   #cpus  q-hours    Full name
+    --------      ---------------  ------- -----------  ------- ------- ------- -------  ---------
        TOTAL                (All)    22812   7597623.0   100.00   89757   52.82   17.39  Number of users: 81
        user1        camdvip(camd)      402    792609.3    10.43   10181  120.00  347.77  Fullname 1
        user2    ecsvip(batteries)     1689    774121.1    10.19    8713   40.00   17.57  Fullname 2

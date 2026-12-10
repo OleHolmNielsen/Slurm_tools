@@ -207,12 +207,12 @@ EOF
 		gpu_status=$?
 		if (( gpu_status == 0 ))
 		then
-			run_report "PARENT GROUP TRES GPU" -P -T
-			run_report "GROUP TRES GPU" -G -T
+			run_report "PARENT ACCOUNT TRES GPU" -P -T
+			run_report "ACCOUNT TRES GPU" -G -T
 			run_report "USER TRES GPU" -T
 		fi
-		run_report "PARENT GROUP CPUs" -P -C
-		run_report "GROUP CPUs" -G -C
+		run_report "PARENT ACCOUNT CPUs" -P -C
+		run_report "ACCOUNT CPUs" -G -C
 		run_report "USER CPUs" -C
 		if (( gpu_status == 2 ))
 		then

@@ -7,7 +7,7 @@
 function usage()
 {
 	cat <<EOF
-Usage: slurmacct [-C|-T|-N] [-s Start_time -e End_time | -c | -y | -w | -m monthyear | -Y yyyy ] [-p partition(s)] [-u username] [-g groupname] [-G | -P ] [-W workdir] [-r report-prefix] [-n] [-h]
+Usage: slurmacct [-C|-T|-N] [-s Start_time -e End_time | -c | -y | -w | -m monthyear | -Y yyyy ] [-p partition(s)] [-u username] [-a account] [-G | -P ] [-W workdir] [-r report-prefix] [-n] [-h]
 where:
 	-C: Print CPU usage (Default option)
 	-T: Print Trackable resource (TRES) GPU usage in stead of CPU usage
@@ -21,9 +21,10 @@ where:
 	-Y yyyy: Select the entire year yyyy (like "2025")
 	-p partition(s): Select only Slurm partion <partition>[,partition2,...]
 	-u username: Print only user <username>
-	-g groupname: Print only users in UNIX group <groupname>
-	-G: Print only groupwise summed accounting data
-	-P: Print only Parent group summed accounting data
+	-a account: Print only jobs in Slurm account <account>
+	-g account: Deprecated alias for -a
+	-G: Print only accountwise summed accounting data
+	-P: Print only Parent account summed accounting data
 	-W directory: Print only jobs with this string in the job WorkDir
 	-r: Report name prefix
 	-n: No header information is printed (append to existing report)
@@ -51,10 +52,10 @@ line="--------------------------------------------------------------------------
 # Default values of options
 
 reporttype=""		# CPU, NODE or GPU (set by -C, -N or -T)
-reportby="USERS"	# USERS, GROUPS (-G) or PARENT GROUPS (-P)
+reportby="USERS"	# USERS, ACCOUNTS (-G) or PARENT ACCOUNTS (-P)
 partition=""
 username=""
-groupname=""
+accountname=""
 workdir=""
 start_time=""
 end_time=""
@@ -105,7 +106,7 @@ function select_month()
 #####################################################################################
 # Process options
 
-while getopts "p:u:g:s:e:r:m:W:Y:cywGPCTNhn" option; do
+while getopts "p:u:a:g:s:e:r:m:W:Y:cywGPCTNhn" option; do
 	case $option in
 		C )	set_reporttype CPU
 			echo " - Print CPU usage"
@@ -158,14 +159,18 @@ while getopts "p:u:g:s:e:r:m:W:Y:cywGPCTNhn" option; do
 		u )	username="${OPTARG%%,*}"	# Keep only the 1st username in a comma-separated list
 			echo " - Print only user $username"
 			;;
-		g )	groupname="$OPTARG"
-			echo " - Print only users in UNIX group $OPTARG"
+		a | g )	if [[ "$option" == "g" ]]
+			then
+				echo "WARNING: Option -g is deprecated, please use -a account" >&2
+			fi
+			accountname="$OPTARG"
+			echo " - Print only jobs in Slurm account $OPTARG"
 			;;
-		G )	reportby="GROUPS"
-			echo " - Print only groupwise summed accounting data"
+		G )	reportby="ACCOUNTS"
+			echo " - Print only accountwise summed accounting data"
 			;;
-		P )	reportby="PARENT GROUPS"
-			echo " - Print only Parent group summed accounting data"
+		P )	reportby="PARENT ACCOUNTS"
+			echo " - Print only Parent account summed accounting data"
 			;;
 		W )	workdir="$OPTARG"
 			echo " - Print only accounting data for jobs with working directory $workdir"
@@ -194,18 +199,18 @@ then
 	echo " - Print CPU usage (default option)"
 fi
 
-if [[ "$reportby" != "USERS" && ( -n "$username" || -n "$groupname" ) ]]
+if [[ "$reportby" != "USERS" && ( -n "$username" || -n "$accountname" ) ]]
 then
-	error "Options -u and -g cannot be combined with -G or -P"
+	error "Options -u and -a cannot be combined with -G or -P"
 fi
 
 if [[ ! -f "$PARENTFILE" ]]
 then
-	if [[ "$reportby" == "PARENT GROUPS" ]]
+	if [[ "$reportby" == "PARENT ACCOUNTS" ]]
 	then
-		error "Parent group file $PARENTFILE not found"
+		error "Parent account file $PARENTFILE not found"
 	fi
-	echo "WARNING: Parent group file $PARENTFILE not found" >&2
+	echo "WARNING: Parent account file $PARENTFILE not found" >&2
 fi
 
 # The accounting period
@@ -237,9 +242,9 @@ then
 	error "Unknown Slurm username $username"
 fi
 
-if [[ -n "$groupname" ]] && ! getent group "$groupname" > /dev/null
+if [[ -n "$accountname" && -z "$(sacctmgr -p -n show account where name="$accountname")" ]]
 then
-	error "Unknown UNIX groupname $groupname (it does not exist)"
+	error "Unknown Slurm account $accountname"
 fi
 
 case $reporttype in
@@ -284,21 +289,21 @@ fi
 	if [[ "$reportby" == "USERS" ]]
 	then
 		echo "Usage sorted by top users:"
-		if [[ -n "$groupname" ]]
+		if [[ -n "$accountname" ]]
 		then
-			echo "Group name selected: $groupname"
+			echo "Account selected: $accountname"
 		fi
 		cat <<EOF
                                              Wallclock           Energy Average Average
-    Username        Group(parent)    #jobs   $TRES-hrs   Percent    kWh   #$TRES  q-hours    Full name
-    --------        -------------  ------- -----------  ------- ------- ------- -------  ---------
+    Username      Account(parent)    #jobs   $TRES-hrs   Percent    kWh   #$TRES  q-hours    Full name
+    --------      ---------------  ------- -----------  ------- ------- ------- -------  ---------
 EOF
 	else
-		echo "Usage sorted by top groups:"
+		echo "Usage sorted by top accounts:"
 		cat <<EOF
                                 Wallclock           Energy  Average Average
-       Group(parent)    #jobs   $TRES-hrs   Percent     kWh  #$TRES   q-hours
-       -------------  ------- -----------  ------- -------  ------- -------
+     Account(parent)    #jobs   $TRES-hrs   Percent     kWh  #$TRES   q-hours
+     ---------------  ------- -----------  ------- -------  ------- -------
 EOF
 	fi
 } >> "$REPORT"
@@ -318,24 +323,24 @@ then
 else
 	selection+=(--allusers)
 fi
-if [[ -n "$groupname" ]]
+if [[ -n "$accountname" ]]
 then
-	selection+=(--group "$groupname")
+	selection+=(--accounts "$accountname")
 fi
 
 # Request job data (times in epoch seconds) and job states:
 # CAncelled, ReQueued, CompleteD, Failed, TimeOut, PReempted, Out_Of_Memory
-FORMAT="User,Group,Account,AllocNodes,AllocCPUS,AllocTRES,Submit,Eligible,Start,End,ElapsedRAW,ConsumedEnergyRaw,WorkDir"
+FORMAT="User,Account,AllocNodes,AllocCPUS,AllocTRES,Submit,Eligible,Start,End,ElapsedRAW,ConsumedEnergyRaw,WorkDir"
 STATE="ca,rq,cd,f,to,pr,oom"
 
 # Get Slurm individual job accounting records using the "sacct" command,
-# and sum them up per user or per group with awk.
+# and sum them up per user or per account with awk.
 # The output lines are sorted on column 4 in descending numerical order, then on column 3,
-# and finally alphabetically on column 1.  Column 4 is usage-hours for users and percent for groups.
+# and finally alphabetically on column 1.  Column 4 is usage-hours for users and percent for accounts.
 # LC_ALL=C ensures that upper case is sorted before lower case.
 SLURM_TIME_FORMAT="%s" sacct "${selection[@]}" -np -X -S "$start_time" -E "$end_time" -o "$FORMAT" -s "$STATE" |
 awk -F"|" -v reporttype="$reporttype" -v reportby="$reportby" -v userselect="$username" \
-	-v groupselect="$groupname" -v workdir="$workdir" -v parentfile="$PARENTFILE" '
+	-v accountselect="$accountname" -v workdir="$workdir" -v parentfile="$PARENTFILE" '
 
 # Return a/b, or 0 if b is 0
 function div(a, b)
@@ -377,25 +382,20 @@ BEGIN {
 
 {
 	user		= $1	# User name
-	group		= $2	# UNIX group name
-	account		= $3	# Slurm account name
-	allocnodes	= $4	# Number of nodes allocated
-	alloccpus	= $5	# Number of CPUs allocated
-	alloctres	= $6	# TRES allocated, like: billing=4,cpu=2,gres/gpu:rtx3090=1,gres/gpu=1,mem=4000M,node=1
-	submit		= $7	# Submit time
-	eligible	= $8	# Eligible time
-	start		= $9	# Start time
-	end		= $10	# End time
-	elapsed		= $11	# Elapsed time in seconds
-	joules		= $12	# Energy consumed by the job
-	jobworkdir	= $13	# Job working directory
+	account		= $2	# Slurm account name
+	allocnodes	= $3	# Number of nodes allocated
+	alloccpus	= $4	# Number of CPUs allocated
+	alloctres	= $5	# TRES allocated, like: billing=4,cpu=2,gres/gpu:rtx3090=1,gres/gpu=1,mem=4000M,node=1
+	submit		= $6	# Submit time
+	eligible	= $7	# Eligible time
+	start		= $8	# Start time
+	end		= $9	# End time
+	elapsed		= $10	# Elapsed time in seconds
+	joules		= $11	# Energy consumed by the job
+	jobworkdir	= $12	# Job working directory
 
 	if (elapsed <= 0) next	# Skip jobs with zero elapsed time
 
-	# The user may have selected a secondary UNIX group which is not a Slurm account
-	# in the PARENTFILE.  Then use the Slurm account of the job as its group.
-	if (!(group in parentaccount)) group = account
-	if (reportby == "PARENT GROUPS") group = parentaccount[group]
 
 	# The number of resources used: CPUs, nodes or GPUs
 	if (reporttype == "CPU")
@@ -435,7 +435,7 @@ BEGIN {
 
 	# Select jobs
 	if (userselect != "" && user != userselect) next
-	if (groupselect != "" && group != groupselect) next
+	if (accountselect != "" && account != accountselect) next
 	if (workdir != "" && index(jobworkdir, workdir) == 0) next
 
 	# Totals of the selected jobs
@@ -445,11 +445,12 @@ BEGIN {
 	selwait += wait
 	seljoules += joules
 
-	# Sums per user and group (a user may run jobs in several groups), or per group
+	# Sums per user and account (a user may run jobs in several accounts), or per account
+	if (reportby == "PARENT ACCOUNTS") account = parentaccount[account]
 	if (reportby == "USERS")
-		key = user SUBSEP group
+		key = user SUBSEP account
 	else
-		key = group
+		key = account
 	jobs[key]++
 	usagetimesum[key] += usagetime
 	wallsum[key] += wall
@@ -464,8 +465,8 @@ END {
 			if (wallsum[key] == 0) continue
 			split(key, k, SUBSEP)
 			user = k[1]
-			group = k[2]
-			printf(format, user, group "(" parentaccount[group] ")",
+			account = k[2]
+			printf(format, user, account "(" parentaccount[account] ")",
 				jobs[key], usagetimesum[key]/3600, div(100*usagetimesum[key], totalusagetime),
 				joulessum[key]/kWh, div(usagetimesum[key], wallsum[key]),
 				waitsum[key]/jobs[key]/3600, fullname(user))
@@ -478,19 +479,19 @@ END {
 			totaljobs, totalusagetime/3600, 100,
 			totaljoules/kWh, div(totalusagetime, totalwall),
 			div(totalwait, totaljobs)/3600, "Number of users: " (nusers + 0))
-		if (groupselect != "" && seljobs > 0)
-			printf(format, "GROUP", groupselect,
+		if (accountselect != "" && seljobs > 0)
+			printf(format, "ACCOUNT", accountselect,
 				seljobs, selusagetime/3600, div(100*selusagetime, totalusagetime),
 				seljoules/kWh, div(selusagetime, selwall),
 				selwait/seljobs/3600, "")
 	} else {
 		format = "%20s %8d  %10.1f  %7.2f %7.0f  %7.2f %7.2f\n"
-		for (group in jobs) {
-			if (wallsum[group] == 0) continue
-			printf(format, group "(" parentaccount[group] ")",
-				jobs[group], usagetimesum[group]/3600, div(100*usagetimesum[group], totalusagetime),
-				joulessum[group]/kWh, div(usagetimesum[group], wallsum[group]),
-				waitsum[group]/jobs[group]/3600)
+		for (account in jobs) {
+			if (wallsum[account] == 0) continue
+			printf(format, account "(" parentaccount[account] ")",
+				jobs[account], usagetimesum[account]/3600, div(100*usagetimesum[account], totalusagetime),
+				joulessum[account]/kWh, div(usagetimesum[account], wallsum[account]),
+				waitsum[account]/jobs[account]/3600)
 		}
 		printf(format, "TOTAL",
 			totaljobs, totalusagetime/3600, 100,
