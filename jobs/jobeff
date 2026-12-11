@@ -58,7 +58,7 @@ slurm_user=slurm
 # Energy values (Joules) above this are assumed to be errors: due to former Slurm bugs the
 # value may be astronomically large (such as 18446744073709551614, Slurm's NO_VAL64).
 max_energy=10000000000		# 10 GJ = 2778 kWh = 2.778 MWh
-# Warn about inefficient GPU usage when the max or average GPU utilization (%) is below this value.
+# Warn about inefficient GPU usage when the max or average utilization (%) per GPU is below this value.
 gpu_util_threshold=10
 # Width of the Parameter label column in the report.
 label_width=19
@@ -325,24 +325,45 @@ fi
 # Usage over all steps: the lowest task minimum, the highest task maximum, and the highest step average.
 if [[ $alloc == *gres/gpu* ]]
 then
-	usage=$(step_usage -o TRESUsageInMin,TRESUsageInMax,TRESUsageInAve)
-	min=$(cut -d'|' -f1 <<< "$usage") max=$(cut -d'|' -f2 <<< "$usage") ave=$(cut -d'|' -f3 <<< "$usage")
+	usage=$(step_usage -o AllocTRES,NTasks,TRESUsageInMin,TRESUsageInMax,TRESUsageInAve)
+	min=$(cut -d'|' -f3 <<< "$usage") max=$(cut -d'|' -f4 <<< "$usage") ave=$(cut -d'|' -f5 <<< "$usage")
 	ngpus=$(tres gres/gpu <<< "$alloc")
 	gpus="gres/gpu=$ngpus"
 	# The GPU type(s), if any, from AllocTRES entries such as gres/gpu:a100=1
 	gpu_types=$(grep -oE '(^|,)gres/gpu:[^=,]+' <<< "$alloc" | cut -d: -f2 | paste -sd,)
 	field "GPUs per node" "$((ngpus / nnodes))${gpu_types:+ ($gpu_types)}"
 	field "GPU AllocTRES" "$alloc"
-	gpu_max=$(tres gres/gpuutil <<< "$max" | highest)
-	gpu_avg=$(tres gres/gpuutil <<< "$ave" | highest)
-	field "GPU utilization" "min $(tres gres/gpuutil <<< "$min" | lowest)%," \
+	# Slurm's gres/gpuutil is measured per task: the sum of the utilization of the GPUs used by the task,
+	# so a task using 4 GPUs may show up to 400%. Normalize each step's values to the utilization per GPU
+	# by multiplying by the step's tasks per GPU (NTasks / gres/gpu of the step's AllocTRES; the job's GPUs
+	# if the step has none). This is exact for the average, and for the min and max when every task has
+	# the same number of GPUs. Fields: 1=AllocTRES 2=NTasks 3=Min 4=Max 5=Ave
+	gpu_util=$(awk -F'|' -v job_gpus="$ngpus" '
+		function tres(key, str,   n, i, a) {
+			n = split(str, a, ",")
+			for (i = 1; i <= n; i++) if (index(a[i], key "=") == 1) return substr(a[i], length(key) + 2)
+			return ""
+		}
+		function norm(value,   s) { s = sprintf("%.1f", value * scale); sub(/\.0$/, "", s); return s }
+		{
+			gpus = tres("gres/gpu", $1); if (gpus <= 0) gpus = job_gpus
+			ntasks = ($2 > 0) ? $2 : 1
+			scale = (gpus > 0) ? ntasks / gpus : 1
+			if ((v = tres("gres/gpuutil", $3)) != "") print "min", norm(v)
+			if ((v = tres("gres/gpuutil", $4)) != "") print "max", norm(v)
+			if ((v = tres("gres/gpuutil", $5)) != "") print "ave", norm(v)
+		}' <<< "$usage")
+	gpu_min=$(awk '$1 == "min" { print $2 }' <<< "$gpu_util" | lowest)
+	gpu_max=$(awk '$1 == "max" { print $2 }' <<< "$gpu_util" | highest)
+	gpu_avg=$(awk '$1 == "ave" { print $2 }' <<< "$gpu_util" | highest)
+	field "GPU utilization" "min $gpu_min%," \
 		 "max $gpu_max%," \
-		 "avg $gpu_avg% ($gpus)"
-	# Warn when the max or average GPU utilization is below the threshold (skipped when there is no GPU data)
+		 "avg $gpu_avg% (per GPU, $gpus)"
+	# Warn when the max or average utilization per GPU is below the threshold (skipped when there is no GPU data)
 	if [[ $gpu_max != n/a && $gpu_avg != n/a ]] &&
 		awk -v max="$gpu_max" -v avg="$gpu_avg" -v t="$gpu_util_threshold" 'BEGIN { exit !(max < t || avg < t) }'
 	then
-		field "Warning" "The max or avg GPU utilization is below ${gpu_util_threshold}%:"
+		field "Warning" "The max or avg utilization per GPU is below ${gpu_util_threshold}%:"
 		field "" "the job seems not to use the allocated GPUs efficiently"
 	fi
 	field "GPU memory" "min $(tres gres/gpumem <<< "$min" | lowest)," \

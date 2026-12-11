@@ -289,7 +289,9 @@ The report contains:
   The memory request type is read from ``sacct --json`` and requires the [jq](https://jqlang.org/) tool;
   without ``jq`` the memory is assumed to be allocated per node.
 * GPUs per node (with the GPU type, if any), GPU utilization and GPU memory (min/max/average), if the job was allocated GPUs (see the NOTE below).
-  A warning is printed if the max or average GPU utilization is below 10% (the ``gpu_util_threshold`` variable in ``jobeff``).
+  The GPU utilization is shown per GPU: Slurm measures it per task as the sum over the GPUs used by the task,
+  so ``jobeff`` divides it by the number of GPUs per task of each job step.
+  A warning is printed if the max or average utilization per GPU is below 10% (the ``gpu_util_threshold`` variable in ``jobeff``).
 * The energy consumed by the job in Joules and kWh, if Slurm has measured it (the ``sacct`` field ``ConsumedEnergyRaw``).
   Values above 10 GJ (2778 kWh) are reported as invalid (the ``max_energy`` variable in ``jobeff``), as former Slurm bugs sometimes gave astronomically large values.
   For a running job, the energy so far of the running job steps is read with ``sstat``.
@@ -340,7 +342,7 @@ Please note:        The task which had the largest memory consumption
                     differs by 100.02% from the average task max memory consumption
 GPUs per node:      1 (h200)
 GPU AllocTRES:      billing=256,cpu=8,gres/gpu:h200=1,gres/gpu=1,mem=81920M,node=1
-GPU utilization:    min 87%, max 87%, avg 85% (gres/gpu=1)
+GPU utilization:    min 87%, max 87%, avg 85% (per GPU, gres/gpu=1)
 GPU memory:         min 21920M, max 21920M, avg 21920M (MB) (gres/gpu=1)
 Energy consumed:    99 kWh (358.11 MJ)
                     Note: This is the energy of the entire nodes, which were shared with 5 other job(s)
