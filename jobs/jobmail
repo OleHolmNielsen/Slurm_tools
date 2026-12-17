@@ -2,7 +2,8 @@
 
 # Send a Slurm notification email from slurmctld for jobs that have ended,
 # and add a job efficiency report (CPU, memory, and GPU) in the mail body.
-# The report is made by the "jobeff" script, which must be installed in /usr/local/bin.
+# The report is made by the "jobeff" script, or for the summary mail of a whole job array
+# by the "jobarrayeff" script, which must be installed in /usr/local/bin.
 #
 # This script must be readable and executable by SlurmUser and is called as:
 #   <MailProg> -s "<subject>" <recipient>
@@ -19,6 +20,8 @@ unset SLURM_TIME_FORMAT		# Use the Slurm default time format, whatever the calle
 # Define the time for the job to finish and its accounting data to be committed to slurmdbd.
 # Note: `systemctl stop/restart slurmctld` may wait for this sleep to end.
 JOB_COMPLETION_TIME=5
+# In the summary mail of a job array, the table of the array jobs is omitted if there are more jobs than this.
+MAX_ARRAY_LINES=50
 
 ### Main: send the mail
 
@@ -32,16 +35,24 @@ if [ -n "${end_state// /}" ] && [[ $2 =~ Job_id=([0-9]+(_[0-9]+)?) ]]
 then
 	# "Job_id=123_4" -> 123_4 (an array task); "Job_id=123_*" -> 123 (the whole array)
 	jobid=${BASH_REMATCH[1]}
-	if ! command -v jobeff > /dev/null 2>&1
+	# The summary mail of a whole job array (subject "Slurm Array Summary Job_id=123_* ...", sent when
+	# all array jobs have ended) gets the jobarrayeff report of all the array jobs, other mails the jobeff report.
+	if [[ $2 == *"Job_id=${jobid}_*"* ]]
 	then
-		echo "ERROR: The jobeff command was not found in PATH=$PATH" \
+		report=(jobarrayeff -m $MAX_ARRAY_LINES "$jobid")
+	else
+		report=(jobeff "$jobid")
+	fi
+	if ! command -v "${report[0]}" > /dev/null 2>&1
+	then
+		echo "ERROR: The ${report[0]} command was not found in PATH=$PATH" \
 			"on host $(hostname), so no job efficiency report is available for job $jobid." \
 			| $MAIL -s "$subject" "$recipient"
 		exit 0
 	fi
 	sleep $JOB_COMPLETION_TIME
-	# Errors from jobeff (such as "Job not found") go into the mail body as well.
-	jobeff "$jobid" 2>&1 | $MAIL -s "$subject" "$recipient"
+	# Errors from the report (such as "Job not found") go into the mail body as well.
+	"${report[@]}" 2>&1 | $MAIL -s "$subject" "$recipient"
 else
 	$MAIL -s "$subject" "$recipient"
 fi

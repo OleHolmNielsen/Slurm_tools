@@ -20,14 +20,18 @@ function usage() {
 	echo "       Options:"
 	echo "       -h    Help menu"
 	echo "       -d    Debug mode: display raw Slurm data"
+	echo "       -m N  Omit the table of jobs if the array has more than N jobs listed (only the summary is printed)"
 	exit 1
 }
 
 debug=0
-while getopts "hd" opt
+maxlines=0		# The maximum number of jobs in the table (0: no limit)
+while getopts "hdm:" opt
 do
 	case $opt in
 		d) debug=1 ;;
+		m) [[ $OPTARG =~ ^[0-9]+$ ]] || usage
+		   maxlines=$OPTARG ;;
 		*) usage ;;
 	esac
 done
@@ -159,7 +163,7 @@ fi
 	[ -n "$squeue_data" ] && sed 's/^/squeue|/' <<< "$squeue_data"
 	echo "$sacct_data"
 	[ -n "$sstat_data" ] && sed 's/^/sstat|/' <<< "$sstat_data"
-} | awk -F'|' -v arrayid="$arrayid" -v have_sluid=$have_sluid -v have_submitline=$have_submitline -v fullname="$fullname" -v gpu_util_threshold=$gpu_util_threshold '
+} | awk -F'|' -v arrayid="$arrayid" -v have_sluid=$have_sluid -v have_submitline=$have_submitline -v fullname="$fullname" -v maxlines=$maxlines -v gpu_util_threshold=$gpu_util_threshold '
 	# The value of KEY in a TRES string such as "cpu=4,mem=40000M,node=1" (empty if absent).
 	function tres(key, str,   n, i, a) {
 		n = split(str, a, ",")
@@ -360,7 +364,11 @@ fi
 		print ""
 		# The GPU columns are only printed if the jobs were allocated GPUs.
 		fmt = "%-16s %-13s %12s %8s %11s %8s" (gpus ? " %9s %11s" : "%s%s") "\n"
-		if (njobs) printf fmt, "Job ArrayId", "State", "Elapsed", "CPU eff", "Mem used", "Mem eff", \
+		# The table is omitted if there are more than maxlines jobs (option -m), but the summary is computed.
+		table = njobs && (maxlines == 0 || njobs <= maxlines)
+		if (njobs && !table)
+			printf "(The table of %d jobs is omitted: run \"jobarrayeff %s\" to see it)\n", njobs, arrayid
+		if (table) printf fmt, "Job ArrayId", "State", "Elapsed", "CPU eff", "Mem used", "Mem eff", \
 			(gpus ? "GPU util" : ""), (gpus ? "GPU mem" : "")
 		# Sort the jobs by the array index (insertion sort, as POSIX awk has no sort function).
 		for (i = 1; i <= njobs; i++) {
@@ -378,7 +386,7 @@ fi
 			# the statistics so far of a running job are unknown: skip them in the summary.
 			if (state[job] == "RUNNING" && !(job in sstat_ok)) {
 				nodata++
-				printf fmt, job, state[job], time2str(elapsed[job]), "n/a", "n/a", "n/a", (gpus ? "n/a" : ""), (gpus ? "n/a" : "")
+				if (table) printf fmt, job, state[job], time2str(elapsed[job]), "n/a", "n/a", "n/a", (gpus ? "n/a" : ""), (gpus ? "n/a" : "")
 				continue
 			}
 			corewall = elapsed[job] * ncpus[job]
@@ -407,7 +415,7 @@ fi
 				gpumem = bytes2str(gpu_mem[job])
 				if (gpu_mem[job] > gpu_mem_max) gpu_mem_max = gpu_mem[job]
 			}
-			printf fmt, job, state[job], time2str(elapsed[job]), cpueff, bytes2str(used[job]), memeff, gpuutil, gpumem
+			if (table) printf fmt, job, state[job], time2str(elapsed[job]), cpueff, bytes2str(used[job]), memeff, gpuutil, gpumem
 		}
 		if (njobs) print ""
 		states = ""

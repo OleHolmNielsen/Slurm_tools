@@ -239,7 +239,8 @@ Job accounting reports are provided by:
 * The [jobarrayeff](jobarrayeff) script prints the CPU, memory and GPU efficiency of the jobs of a job array,
   one line per job, followed by a summary over all jobs.
 * The [jobmail](jobmail) script provides E-mail notifications from ``slurmctld`` to users,
-  and adds a ``jobeff`` job efficiency report to the mail body when a job has ended.
+  and adds a ``jobeff`` job efficiency report to the mail body when a job has ended
+  (a ``jobarrayeff`` report in the summary mail of a job array).
 
 They are drop-in alternatives to the ``smail`` and ``seff`` scripts available from the ``slurm-contribs`` package.
 Besides CPU and memory accounting, the present tools can also provide:
@@ -256,7 +257,7 @@ Installation:
 Copy the scripts to the ``/usr/local/bin/`` folder:
 ```
 chmod +x jobeff jobarrayeff jobmail
-cp jobeff jobarrayeff /usr/local/bin/	# All nodes
+cp jobeff jobarrayeff /usr/local/bin/	# All nodes, including the slurmctld server (used by jobmail)
 cp jobmail /usr/local/bin/	# Only the slurmctld server
 ```
 Configure [MailProg](https://slurm.schedmd.com/slurm.conf.html#OPT_MailProg) in  ``slurm.conf``:
@@ -375,6 +376,7 @@ jobarrayeff [Options] [ArrayJobid]
        Options:
        -h    Help menu
        -d    Debug mode: display raw Slurm data
+       -m N  Omit the table of jobs if the array has more than N jobs listed (only the summary is printed)
 ```
 
 A job array may have very many jobs, so ``jobarrayeff`` prints only the main efficiency numbers of each job,
@@ -452,3 +454,10 @@ When the job has ended (the subject contains an ending state such as COMPLETED, 
 ``jobmail`` waits a few seconds (``JOB_COMPLETION_TIME``) for the accounting data to be committed to ``slurmdbd``,
 and then puts the ``jobeff`` report of the job (or array task) in the mail body.
 Other mails, such as job start notifications, are sent without a report.
+
+For a job array, ``slurmctld`` sends a single summary mail when all jobs of the array have ended
+(the subject contains ``Slurm Array Summary Job_id=<arrayid>_*``),
+unless the user asks for mails about each array job with ``sbatch --mail-type=ARRAY_TASKS``.
+The summary mail contains the ``jobarrayeff`` report of all the jobs of the array.
+If the array has more than 50 jobs (``MAX_ARRAY_LINES``), the table of the jobs is omitted (``jobarrayeff -m 50``)
+to keep the mail short, and only the summary over all jobs is printed, with a hint to run ``jobarrayeff`` for the full report.
