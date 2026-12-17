@@ -24,6 +24,9 @@ Some convenient scripts for managing Slurm jobs:
 * [jobeff](jobeff) Print the CPU, memory and GPU efficiency of a completed or running job: ```jobeff [-h | -d] [jobid | SLUID]```.
   See [Job CPU and GPU accounting](#job-cpu-and-gpu-accounting) below.
 
+* [jobarrayeff](jobarrayeff) Print a summary of the CPU, memory and GPU efficiency of the jobs of a job array, one line per job: ```jobarrayeff [-h | -d] [jobid | SLUID]```.
+  See [jobarrayeff](#jobarrayeff) below.
+
 * [jobmail](jobmail) Slurm ```MailProg``` which adds a ```jobeff``` job efficiency report to the E-mail notifications from ``slurmctld`` when a job has ended.
 
 * [sbadjob](sbadjob) Print a warning about bad jobs hanging indefinitely in the queue.
@@ -233,6 +236,8 @@ Job accounting reports are provided by:
   and energy consumption of a completed or running job.
   This script may be used with the [jobmail](jobmail) script,
   or used by itself on the command line, or used from inside a running Slurm job.
+* The [jobarrayeff](jobarrayeff) script prints the CPU, memory and GPU efficiency of the jobs of a job array,
+  one line per job, followed by a summary over all jobs.
 * The [jobmail](jobmail) script provides E-mail notifications from ``slurmctld`` to users,
   and adds a ``jobeff`` job efficiency report to the mail body when a job has ended.
 
@@ -250,8 +255,8 @@ otherwise GPU and energy accounting will be absent from the reports.
 Installation: 
 Copy the scripts to the ``/usr/local/bin/`` folder:
 ```
-chmod +x jobeff jobmail
-cp jobeff /usr/local/bin/	# All nodes
+chmod +x jobeff jobarrayeff jobmail
+cp jobeff jobarrayeff /usr/local/bin/	# All nodes
 cp jobmail /usr/local/bin/	# Only the slurmctld server
 ```
 Configure [MailProg](https://slurm.schedmd.com/slurm.conf.html#OPT_MailProg) in  ``slurm.conf``:
@@ -355,6 +360,75 @@ and the ``sacct`` field ``Exclusive`` was added in Slurm 26.05.
 Without SLUID support the ``Job SLUID`` line is omitted (and a SLUID cannot be given as the argument).
 Without the ``Exclusive`` field, ``jobeff`` cannot tell whether a job had its nodes to itself,
 so it checks whether other jobs ran on the same nodes, as for non-exclusive jobs.
+
+### jobarrayeff
+
+Usage of [jobarrayeff](jobarrayeff):
+```
+jobarrayeff [Options] [ArrayJobid]
+       Print the CPU, memory and GPU efficiency of each job of a Slurm job array.
+       The job array may be given by its Jobid or SLUID, or by any of its jobs: an array job
+       such as 1234_5, or its raw Jobid or SLUID. All jobs of the array are shown.
+       If omitted, the environment variable SLURM_ARRAY_JOB_ID is used.
+       Options:
+       -h    Help menu
+       -d    Debug mode: display raw Slurm data
+```
+
+A job array may have very many jobs, so ``jobarrayeff`` prints only the main efficiency numbers of each job,
+whereas ``jobeff`` prints the full report of a single array job.
+The array may also be given by the raw ``Jobid`` of one of its jobs (as in ``SLURM_JOB_ID``, or the ``Job ID`` line of ``jobeff``),
+and the report then shows all jobs of the array.
+
+The data of all jobs are read with a single ``sacct`` call, and the job steps of running jobs with a single ``sstat`` call.
+The report contains:
+
+* The SLUID of the job array (if your Slurm version has SLUIDs) and the total number of jobs in the array.
+* Job name, user/group with the user's full name, account, partition, and the cores, memory and GPUs per job.
+* For each job (sorted by the array index): state, elapsed time, CPU efficiency, memory used and memory efficiency,
+  calculated as in ``jobeff``.
+  If the jobs were allocated GPUs, also the GPU utilization (the average per GPU, as in ``jobeff``) and the GPU memory used.
+* The jobs not started, which are read with ``squeue`` while the array is in the queue
+  (``slurmctld`` may have split pending jobs off from the array record before they are in the Slurm database),
+  and otherwise from ``sacct``. Jobs which were cancelled before they started are also listed here.
+* A summary over all jobs: the number of jobs in each state, the min/max and total CPU efficiency,
+  the min/max/average memory efficiency and the largest memory used, and for GPU jobs the min/max/average
+  GPU utilization and the largest GPU memory used.
+  A warning is printed if the average GPU utilization per GPU is below 10% (the ``gpu_util_threshold`` variable in ``jobarrayeff``).
+
+The exit codes are as for ``jobeff``, except that 4 means that the job is not a job array.
+
+Example output from ```jobarrayeff``` (some lines removed):
+
+```
+Efficiency report for Slurm job array 11495778
+==============================================
+
+Job SLUID:          s8FXM9Z2TYB200
+Jobs in array:      30
+JobName:            array_test
+User/Group:         user1/group1 (Full Name)
+Account:            account1
+Partition:          sm3090el9
+Cores per job:      8
+Memory per job:     4.69 GB
+GPUs per job:       1 (rtx3090)
+
+Job ArrayId      State              Elapsed  CPU eff    Mem used  Mem eff  GPU util     GPU mem
+11495778_0       COMPLETED         04:16:16   12.43%     1.20 GB   25.54%    17.00%    22.58 GB
+11495778_1       COMPLETED         04:16:49   12.43%     1.19 GB   25.39%    18.00%    22.71 GB
+11495778_2       COMPLETED         04:14:46   12.44%     1.20 GB   25.53%    17.00%    22.58 GB
+...
+11495778_25      COMPLETED         07:57:02   12.43%     1.36 GB   29.00%    20.00%    22.71 GB
+11495778_26      RUNNING           05:01:21   12.43%     1.25 GB   26.64%    17.00%    22.58 GB
+11495778_27      RUNNING           01:22:12   12.42%   982.86 MB   20.48%    17.00%    22.58 GB
+
+Jobs listed:        28 (COMPLETED 26, RUNNING 2)
+Not started:        11495778_[28-29] (PENDING)
+CPU efficiency:     min 12.42%, max 12.44%, total 12.43% of 51-19:31:52 core-walltime
+Memory efficiency:  min 20.48%, max 29.00%, avg 26.66% (largest memory used 1.36 GB)
+GPU utilization:    min 17.00%, max 20.00%, avg 17.93% (per GPU, largest GPU memory used 22.71 GB)
+```
 
 ### jobmail
 

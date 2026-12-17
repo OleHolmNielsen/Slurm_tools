@@ -1,0 +1,343 @@
+#!/bin/bash
+
+# Summarize the CPU, memory and GPU efficiency of the jobs of a Slurm job array, one line per job,
+# followed by a summary over all jobs. For the full report of a single job use "jobeff".
+# This script uses Bash, awk and the Slurm "sacct" and "sstat" tools.
+# For running jobs, the job steps still running are read with "sstat".
+# Exit codes: 0 OK, 1 usage, 2 job not found, 3 job of another user (not visible), 4 not a job array.
+# Note: The sacct command used here needs to connect to slurmdbd,
+# so please verify network and firewall settings.
+#
+# Author: Ole Holm Nielsen <Ole.H.Nielsen@fysik.dtu.dk>
+# Homepage: https://github.com/OleHolmNielsen/Slurm_tools/tree/master/jobs
+
+function usage() {
+	echo "Usage: jobarrayeff [Options] [ArrayJobid]"
+	echo "       Print the CPU, memory and GPU efficiency of each job of a Slurm job array."
+	echo "       The job array may be given by its Jobid or SLUID, or by any of its jobs: an array job"
+	echo "       such as 1234_5, or its raw Jobid or SLUID. All jobs of the array are shown."
+	echo "       If omitted, the environment variable SLURM_ARRAY_JOB_ID is used."
+	echo "       Options:"
+	echo "       -h    Help menu"
+	echo "       -d    Debug mode: display raw Slurm data"
+	exit 1
+}
+
+debug=0
+while getopts "hd" opt
+do
+	case $opt in
+		d) debug=1 ;;
+		*) usage ;;
+	esac
+done
+shift $((OPTIND - 1))
+# Catch more than 1 arguments
+[ $# -gt 1 ] && usage
+
+# An explicit argument takes precedence over SLURM_ARRAY_JOB_ID from a Slurm job environment.
+if [ $# -eq 1 ]
+then
+	jobid=$1
+else
+	jobid=$SLURM_ARRAY_JOB_ID
+fi
+if [ -z "$jobid" ]
+then
+	echo "Error: No Jobid or SLUID was given and the environment variable SLURM_ARRAY_JOB_ID is not set." >&2
+	usage
+fi
+# An array job such as 1234_5 or 1234_[5-9] selects the whole array 1234.
+[[ $jobid =~ ^[0-9]+_ ]] && jobid=${jobid%%_*}
+
+### CONFIGURE these settings for your cluster:
+
+# The SlurmUser of slurm.conf (sacct shows all jobs to root and SlurmUser).
+slurm_user=slurm
+# Warn about inefficient GPU usage when the average utilization (%) per GPU of the jobs is below this value.
+gpu_util_threshold=10
+
+### Gather job data
+
+me=$(id -un)
+privileged=0
+[[ $me == root || $me == "$slurm_user" ]] && privileged=1
+
+# The job lines (without a ".step" suffix) give each array job's state, elapsed time, CPU time and allocation.
+# The step lines give the memory used (TRESUsageInTot mem: the sum of the memory peaks of the step's tasks)
+# and the GPU usage (TRESUsageInMax gres/gpumem and TRESUsageInAve gres/gpuutil, with NTasks of the step).
+# JobName is the last field, so that a "|" in the name cannot shift other fields.
+# The SLUID field was added in Slurm 24.11: sacct fails with "Invalid field requested" for an unknown
+# field, so it is only requested if "sacct --helpformat" (which does not contact the Slurm database)
+# lists it. Otherwise JobIDRaw is requested again in its place, to keep the field positions.
+sluid_field=JobIDRaw have_sluid=0
+if [[ " $(sacct --helpformat 2>/dev/null | tr -s ' \t' '\n\n' | paste -sd' ') " == *" SLUID "* ]]
+then
+	sluid_field=SLUID have_sluid=1
+fi
+# The memory sizes are printed in bytes (--noconvert) and the times in the standard format.
+export SLURM_TIME_FORMAT=standard
+fields=JobID,JobIDRaw,State,ElapsedRaw,TotalCPU,AllocCPUS,AllocTRES,TRESUsageInTot,TRESUsageInMax,TRESUsageInAve,NTasks,$sluid_field,User,Group,Account,Partition,JobName
+# Read the sacct data of a job into sacct_data: read_sacct JOBID
+function read_sacct() {
+	local status
+	sacct_data=$(sacct -a -P -n --noconvert -j "$1" -o $fields 2>&1)
+	status=$?
+	if [ $status -ne 0 ]
+	then
+		echo "sacct failed (exit status $status):" >&2
+		echo "$sacct_data" >&2
+		exit 2
+	fi
+	# Keep only the parsable lines (skipping any warnings from sacct).
+	sacct_data=$(awk -F'|' 'NF > 1' <<< "$sacct_data")
+}
+read_sacct "$jobid"
+if [ -z "$sacct_data" ]
+then
+	[ $privileged -eq 1 ] && { echo "Error: Job $jobid not found." >&2; exit 2; }
+	owner=$(squeue -h -j "$jobid" -O UserName: 2>/dev/null | head -1)
+	if [[ -n $owner && $owner != "$me" ]]
+	then
+		echo "Error: Job $jobid belongs to user $owner, and the Slurm database does not show other users' jobs to you." >&2
+		exit 3
+	fi
+	echo "Error: Job $jobid not found among the jobs visible to you." >&2
+	exit 2
+fi
+if ! awk -F'|' '$1 !~ /\./ && $1 ~ /_/ { found = 1 } END { exit !found }' <<< "$sacct_data"
+then
+	echo "Error: Job $jobid is not a job array. Use jobeff for a single job." >&2
+	exit 4
+fi
+
+# The array job ID. If the argument was something else, such as the raw job ID (as in SLURM_JOB_ID)
+# or the SLUID of one of the array jobs, sacct only gave that job: read the whole array.
+arrayid=$(awk -F'|' '$1 !~ /\./ && $1 ~ /_/ { sub(/_.*/, "", $1); print $1; exit }' <<< "$sacct_data")
+[[ $jobid != "$arrayid" ]] && read_sacct "$arrayid"
+
+# The pending jobs are read from squeue, as array jobs that slurmctld has split off from the array record
+# (for example while held back by a limit) may be missing from the Slurm database. squeue prints them
+# compressed, such as 1234_[6-29]. If the array is no longer in the queue, the sacct records are used.
+squeue_data=$(squeue -h -j "$arrayid" -t PD -o '%i|%T' 2>/dev/null)
+
+# The user's full name is the first comma-separated item of the passwd GECOS field,
+# where "&" stands for the capitalized login name (as in jobeff). It may be missing.
+user=$(awk -F'|' '$1 !~ /\./ && $13 != "" { print $13; exit }' <<< "$sacct_data")
+fullname=$(getent passwd "$user" 2>/dev/null | cut -d: -f5 | cut -d, -f1)
+fullname=${fullname//&/${user^}}
+
+# For running jobs, sstat gives the usage data of the steps still running (by the raw job ID).
+running=$(awk -F'|' '$1 !~ /\./ && $3 ~ /^RUNNING/ { print $2 }' <<< "$sacct_data" | paste -sd,)
+sstat_data=""
+sstat_fields=JobID,TRESUsageInTot,TRESUsageInMax,TRESUsageInAve,NTasks
+[ -n "$running" ] && sstat_data=$(sstat -a -P -n --noconvert -j "$running" -o $sstat_fields 2>/dev/null)
+
+if [ $debug -eq 1 ]
+then
+	echo "Slurm data ($fields):"
+	echo "$sacct_data"
+	echo "Slurm sstat data of running jobs ($sstat_fields):"
+	echo "$sstat_data"
+	echo "Slurm squeue data of pending jobs (JobID|State):"
+	echo "$squeue_data"
+	echo
+fi
+
+### Print the job array efficiency report
+
+# Input: the squeue lines marked by a leading "squeue|", the sacct lines,
+# and the sstat lines marked by a leading "sstat|".
+{
+	[ -n "$squeue_data" ] && sed 's/^/squeue|/' <<< "$squeue_data"
+	echo "$sacct_data"
+	[ -n "$sstat_data" ] && sed 's/^/sstat|/' <<< "$sstat_data"
+} | awk -F'|' -v arrayid="$arrayid" -v have_sluid=$have_sluid -v fullname="$fullname" -v gpu_util_threshold=$gpu_util_threshold '
+	# The value of KEY in a TRES string such as "cpu=4,mem=40000M,node=1" (empty if absent).
+	function tres(key, str,   n, i, a) {
+		n = split(str, a, ",")
+		for (i = 1; i <= n; i++) if (index(a[i], key "=") == 1) return substr(a[i], length(key) + 2)
+		return ""
+	}
+	# A memory size such as 40000M (or plain bytes) in bytes.
+	function to_bytes(v,   u) {
+		u = index("KMGTP", substr(v, length(v)))
+		return u ? substr(v, 1, length(v) - 1) * 1024^u : v + 0
+	}
+	# Bytes as e.g. "361.20 MB".
+	function bytes2str(b,   e, unit) {
+		if (b <= 0) return "0.00 MB"
+		split("B KB MB GB TB PB", unit, " ")
+		e = int(log(b) / log(1024)); if (e > 5) e = 5
+		return sprintf("%.2f %s", b / 1024^e, unit[e + 1])
+	}
+	# A sacct time ([D-][HH:]MM:SS[.mmm], or seconds) in seconds.
+	function time2sec(t,   a, p, n, i, s, days) {
+		if (split(t, a, "-") == 2) { days = a[1]; t = a[2] }
+		n = split(t, p, ":")
+		for (i = 1; i <= n; i++) s = s * 60 + p[i]
+		return days * 86400 + s
+	}
+	# Seconds as [D-]HH:MM:SS.
+	function time2str(t,   d) {
+		t = int(t + 0.5); d = int(t / 86400)
+		return (d ? d "-" : "") sprintf("%02d:%02d:%02d", int(t % 86400 / 3600), int(t % 3600 / 60), t % 60)
+	}
+	function pct(x) { return sprintf("%.2f%%", x) }
+	# The number of array jobs in a JobID such as 1234_7, 1234_[6-29] or 1234_[1,3,5-9:2%4] (with a throttle).
+	function count_jobs(id,   n, i, a, r, s, c) {
+		if (!sub(/.*\[/, "", id)) return 1
+		sub(/[%\]].*/, "", id)
+		n = split(id, a, ",")
+		for (i = 1; i <= n; i++) {
+			s = split(a[i], r, ":"); step = (s == 2 && r[2] > 0) ? r[2] : 1
+			if (split(r[1], r, "-") == 2) c += int((r[2] - r[1]) / step) + 1
+			else c++
+		}
+		return c
+	}
+	# The GPU usage of a step of an array job: gpu_step(JOB, STEP_GPUS, NTASKS, TRESUsageInMax, TRESUsageInAve)
+	# Slurm measures gres/gpuutil per (step) task as the sum of the utilization of the GPUs used by the task,
+	# so normalize it to the utilization per GPU by multiplying by the tasks per GPU of the step
+	# (as in jobeff). The GPU utilization of the job is the highest step average, and the GPU memory
+	# is the highest task maximum of gres/gpumem (in bytes with --noconvert).
+	function gpu_step(job, gpus, ntasks, max, ave,   v) {
+		if (gpus <= 0) gpus = ngpus[job]
+		if (ntasks <= 0) ntasks = 1
+		if ((v = tres("gres/gpuutil", ave)) != "") {
+			v *= (gpus > 0) ? ntasks / gpus : 1
+			if (!(job in gpu_util) || v > gpu_util[job]) gpu_util[job] = v
+		}
+		if ((v = tres("gres/gpumem", max)) != "") {
+			v = to_bytes(v)
+			if (!(job in gpu_mem) || v > gpu_mem[job]) gpu_mem[job] = v
+		}
+	}
+
+	$1 == "squeue" {		# Pending jobs from squeue, such as 1234_[6-29] or 1234_6
+		queued = 1
+		notstarted = notstarted (notstarted ? ", " : "") $2 " (" $3 ")"
+		nnotstarted += count_jobs($2)
+		next
+	}
+	# The SLUID of the job array is that of the record with the array job ID as JobIDRaw
+	# (the record of the pending jobs, or else of the last array job started).
+	have_sluid && $1 !~ /\./ && $2 == arrayid && $1 != "sstat" { sluid = $12 }
+	queued && $1 !~ /\./ && $3 == "PENDING" { next }	# Already listed from squeue
+	$1 == "sstat" {			# A running step of an array job, by the raw job ID: add its memory and CPU time.
+		split($2, a, "."); job = raw2job[a[1]]
+		if (job == "") next
+		mem = to_bytes(tres("mem", $3)); if (mem > used[job]) used[job] = mem
+		cpu[job] += time2sec(tres("cpu", $3))
+		gpu_step(job, 0, $6, $4, $5)
+		next
+	}
+	$1 ~ /\./ {			# A step of an array job (sacct): the largest step memory is the memory used.
+		split($1, a, "."); job = a[1]
+		mem = to_bytes(tres("mem", $8)); if (mem > used[job]) used[job] = mem
+		gpu_step(job, tres("gres/gpu", $7) + 0, $11, $9, $10)
+		next
+	}
+	$1 ~ /\[/ {			# Array jobs not started, such as 1234_[16-100%4], pending or cancelled
+		split($3, a, " "); notstarted = notstarted (notstarted ? ", " : "") $1 " (" a[1] ")"
+		nnotstarted += count_jobs($1)
+		next
+	}
+	{				# An array job
+		job = $1
+		if (!(job in state)) order[++njobs] = job
+		split($3, s, " "); state[job] = s[1]	# "CANCELLED by 123" -> "CANCELLED"
+		raw2job[$2] = job
+		elapsed[job] = $4; cpu[job] += time2sec($5); ncpus[job] = $6 ? $6 : 1
+		alloc[job] = to_bytes(tres("mem", $7))
+		ngpus[job] = tres("gres/gpu", $7) + 0
+		if (ngpus[job] > 0 && !gpus) {
+			gpus = ngpus[job]
+			# The GPU type(s), if any, from AllocTRES entries such as gres/gpu:a100=1
+			n = split($7, a, ",")
+			for (i = 1; i <= n; i++)
+				if (a[i] ~ /^gres\/gpu:/) { split(a[i], b, /[:=]/); gpu_types = gpu_types (gpu_types ? "," : "") b[2] }
+		}
+		if (!user) {
+			user = $13; group = $14; account = $15; partition = $16
+			jobname = $17; for (i = 18; i <= NF; i++) jobname = jobname "|" $i
+		}
+	}
+	END {
+		heading = "Efficiency report for Slurm job array " arrayid
+		underline = heading; gsub(/./, "=", underline)
+		print heading; print underline; print ""
+		if (sluid != "") printf "%-19s %s\n", "Job SLUID:", sluid
+		printf "%-19s %s\n", "Jobs in array:", njobs + nnotstarted
+		printf "%-19s %s\n", "JobName:", (jobname != "" ? jobname : "n/a")
+		printf "%-19s %s\n", "User/Group:", user "/" group (fullname != "" ? " (" fullname ")" : "")
+		printf "%-19s %s\n", "Account:", (account != "" ? account : "n/a")
+		printf "%-19s %s\n", "Partition:", partition
+		printf "%-19s %s\n", "Cores per job:", ncpus[order[1]]
+		printf "%-19s %s\n", "Memory per job:", bytes2str(alloc[order[1]])
+		if (gpus) printf "%-19s %s\n", "GPUs per job:", gpus (gpu_types ? " (" gpu_types ")" : "")
+		print ""
+		# The GPU columns are only printed if the jobs were allocated GPUs.
+		fmt = "%-16s %-13s %12s %8s %11s %8s" (gpus ? " %9s %11s" : "%s%s") "\n"
+		printf fmt, "Job ArrayId", "State", "Elapsed", "CPU eff", "Mem used", "Mem eff", \
+			(gpus ? "GPU util" : ""), (gpus ? "GPU mem" : "")
+		# Sort the jobs by the array index (insertion sort, as POSIX awk has no sort function).
+		for (i = 1; i <= njobs; i++) {
+			split(order[i], a, "_"); idx[i] = a[2] + 0
+		}
+		for (i = 2; i <= njobs; i++)
+			for (j = i; j > 1 && idx[j - 1] > idx[j]; j--) {
+				t = idx[j]; idx[j] = idx[j - 1]; idx[j - 1] = t
+				t = order[j]; order[j] = order[j - 1]; order[j - 1] = t
+			}
+		for (i = 1; i <= njobs; i++) {
+			job = order[i]
+			nstate[state[job]]++
+			corewall = elapsed[job] * ncpus[job]
+			cpueff = memeff = "n/a"
+			if (corewall > 0) {
+				e = cpu[job] / corewall * 100; cpueff = pct(e)
+				if (!cpu_n++ || e < cpu_min) cpu_min = e
+				if (e > cpu_max) cpu_max = e
+				cpu_tot += cpu[job]; corewall_tot += corewall
+			}
+			if (elapsed[job] > 0 && alloc[job] > 0) {
+				e = used[job] / alloc[job] * 100; memeff = pct(e)
+				if (!mem_n++ || e < mem_min) mem_min = e
+				if (e > mem_max) mem_max = e
+				mem_sum += e
+			}
+			if (used[job] > used_max) used_max = used[job]
+			gpuutil = gpumem = (gpus ? "n/a" : "")
+			if (gpus && job in gpu_util) {
+				e = gpu_util[job]; gpuutil = pct(e)
+				if (!gpu_n++ || e < gpu_min) gpu_min = e
+				if (e > gpu_max) gpu_max = e
+				gpu_sum += e
+			}
+			if (gpus && job in gpu_mem) {
+				gpumem = bytes2str(gpu_mem[job])
+				if (gpu_mem[job] > gpu_mem_max) gpu_mem_max = gpu_mem[job]
+			}
+			printf fmt, job, state[job], time2str(elapsed[job]), cpueff, bytes2str(used[job]), memeff, gpuutil, gpumem
+		}
+		print ""
+		states = ""
+		for (st in nstate) states = states (states ? ", " : "") st " " nstate[st]
+		printf "%-19s %s\n", "Jobs listed:", njobs " (" states ")"
+		if (notstarted) printf "%-19s %s\n", "Not started:", notstarted
+		if (cpu_n)
+			printf "%-19s %s\n", "CPU efficiency:", "min " pct(cpu_min) ", max " pct(cpu_max) \
+				", total " pct(cpu_tot / corewall_tot * 100) " of " time2str(corewall_tot) " core-walltime"
+		if (mem_n)
+			printf "%-19s %s\n", "Memory efficiency:", "min " pct(mem_min) ", max " pct(mem_max) \
+				", avg " pct(mem_sum / mem_n) " (largest memory used " bytes2str(used_max) ")"
+		if (gpu_n) {
+			printf "%-19s %s\n", "GPU utilization:", "min " pct(gpu_min) ", max " pct(gpu_max) \
+				", avg " pct(gpu_sum / gpu_n) " (per GPU, largest GPU memory used " bytes2str(gpu_mem_max) ")"
+			if (gpu_sum / gpu_n < gpu_util_threshold) {
+				printf "%-19s %s\n", "Warning:", "The average GPU utilization of the jobs is below " gpu_util_threshold "%:"
+				printf "%-19s %s\n", "", "the jobs seem not to use the allocated GPUs efficiently"
+			}
+		}
+	}'
