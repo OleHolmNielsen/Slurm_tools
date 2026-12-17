@@ -286,7 +286,7 @@ The job efficiency data are read from the Slurm database with ``sacct``.
 For a running job, the statistics so far are printed, and the job steps still running are read with ``sstat``.
 The report contains:
 
-* Job ID, Array Job ID (for array tasks), Job SLUID, job name (``JobName``), cluster, partition, node list, user/group with the user's full name (from the passwd GECOS field, if available), Slurm account, working directory (``WorkDir`` from ``sacct``) and job state with exit code.
+* Job ID, Array Job ID (for array tasks, with a hint to run ``jobarrayeff`` for a summary of all jobs of the array), Job SLUID, job name (``JobName``), cluster, partition, node list, user/group with the user's full name (from the passwd GECOS field, if available), Slurm account, working directory (``WorkDir`` from ``sacct``) and job state with exit code.
 * Submit, start and end times, and the elapsed time.
 * Number of nodes and cores per node.
 * CPU time used and CPU efficiency relative to the core-walltime.
@@ -383,7 +383,13 @@ and the report then shows all jobs of the array.
 The data of all jobs are read with a single ``sacct`` call, and the job steps of running jobs with a single ``sstat`` call.
 The report contains:
 
-* The SLUID of the job array (if your Slurm version has SLUIDs) and the total number of jobs in the array.
+* The SLUID of the job array (if your Slurm version has SLUIDs), the array range with its number of jobs,
+  and the number of jobs found in the Slurm database and queue.
+  The array range is read from the ``sacct`` field ``SubmitLine`` (Slurm 23.02 and later), if it was given
+  on the ``sbatch`` command line with ``-a`` or ``--array`` (an ``#SBATCH --array`` line in the job script is not recorded there).
+  Array jobs which were cancelled while pending have no record in the Slurm database,
+  so the jobs of the array range without a record are listed as ``No Slurm record``.
+  If the array range is unknown, the gaps between the jobs found are listed instead.
 * Job name, user/group with the user's full name, account, partition, and the cores, memory and GPUs per job.
 * For each job (sorted by the array index): state, elapsed time, CPU efficiency, memory used and memory efficiency,
   calculated as in ``jobeff``.
@@ -405,7 +411,8 @@ Efficiency report for Slurm job array 11495778
 ==============================================
 
 Job SLUID:          s8FXM9Z2TYB200
-Jobs in array:      30
+Array range:        0-29 (30 jobs)
+Jobs found:         30
 JobName:            array_test
 User/Group:         user1/group1 (Full Name)
 Account:            account1

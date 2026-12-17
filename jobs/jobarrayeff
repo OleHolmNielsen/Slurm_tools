@@ -66,7 +66,9 @@ privileged=0
 # The job lines (without a ".step" suffix) give each array job's state, elapsed time, CPU time and allocation.
 # The step lines give the memory used (TRESUsageInTot mem: the sum of the memory peaks of the step's tasks)
 # and the GPU usage (TRESUsageInMax gres/gpumem and TRESUsageInAve gres/gpuutil, with NTasks of the step).
-# JobName is the last field, so that a "|" in the name cannot shift other fields.
+# JobName and SubmitLine are the last fields, so that a "|" in them cannot shift other fields.
+# SubmitLine (added in Slurm 23.02) gives the array range if it was given on the sbatch command line
+# (-a/--array): array jobs which were cancelled while pending have no record in the Slurm database.
 # The SLUID field was added in Slurm 24.11: sacct fails with "Invalid field requested" for an unknown
 # field, so it is only requested if "sacct --helpformat" (which does not contact the Slurm database)
 # lists it. Otherwise JobIDRaw is requested again in its place, to keep the field positions.
@@ -75,9 +77,14 @@ if [[ " $(sacct --helpformat 2>/dev/null | tr -s ' \t' '\n\n' | paste -sd' ') " 
 then
 	sluid_field=SLUID have_sluid=1
 fi
+submitline_field="" have_submitline=0
+if [[ " $(sacct --helpformat 2>/dev/null | tr -s ' \t' '\n\n' | paste -sd' ') " == *" SubmitLine "* ]]
+then
+	submitline_field=,SubmitLine have_submitline=1
+fi
 # The memory sizes are printed in bytes (--noconvert) and the times in the standard format.
 export SLURM_TIME_FORMAT=standard
-fields=JobID,JobIDRaw,State,ElapsedRaw,TotalCPU,AllocCPUS,AllocTRES,TRESUsageInTot,TRESUsageInMax,TRESUsageInAve,NTasks,$sluid_field,User,Group,Account,Partition,JobName
+fields=JobID,JobIDRaw,State,ElapsedRaw,TotalCPU,AllocCPUS,AllocTRES,TRESUsageInTot,TRESUsageInMax,TRESUsageInAve,NTasks,$sluid_field,User,Group,Account,Partition,JobName$submitline_field
 # Read the sacct data of a job into sacct_data: read_sacct JOBID
 function read_sacct() {
 	local status
@@ -152,7 +159,7 @@ fi
 	[ -n "$squeue_data" ] && sed 's/^/squeue|/' <<< "$squeue_data"
 	echo "$sacct_data"
 	[ -n "$sstat_data" ] && sed 's/^/sstat|/' <<< "$sstat_data"
-} | awk -F'|' -v arrayid="$arrayid" -v have_sluid=$have_sluid -v fullname="$fullname" -v gpu_util_threshold=$gpu_util_threshold '
+} | awk -F'|' -v arrayid="$arrayid" -v have_sluid=$have_sluid -v have_submitline=$have_submitline -v fullname="$fullname" -v gpu_util_threshold=$gpu_util_threshold '
 	# The value of KEY in a TRES string such as "cpu=4,mem=40000M,node=1" (empty if absent).
 	function tres(key, str,   n, i, a) {
 		n = split(str, a, ",")
@@ -184,17 +191,44 @@ fi
 		return (d ? d "-" : "") sprintf("%02d:%02d:%02d", int(t % 86400 / 3600), int(t % 3600 / 60), t % 60)
 	}
 	function pct(x) { return sprintf("%.2f%%", x) }
-	# The number of array jobs in a JobID such as 1234_7, 1234_[6-29] or 1234_[1,3,5-9:2%4] (with a throttle).
-	function count_jobs(id,   n, i, a, r, s, c) {
-		if (!sub(/.*\[/, "", id)) return 1
-		sub(/[%\]].*/, "", id)
-		n = split(id, a, ",")
+	# Add the array indices of a range such as 7, 6-29 or 1,3,5-9:2%4 (with a step and a throttle)
+	# to the array SET, and return the number of indices: add_range(RANGE, SET)
+	function add_range(range, set,   n, i, a, r, step, j, c) {
+		sub(/%.*/, "", range)
+		n = split(range, a, ",")
 		for (i = 1; i <= n; i++) {
-			s = split(a[i], r, ":"); step = (s == 2 && r[2] > 0) ? r[2] : 1
-			if (split(r[1], r, "-") == 2) c += int((r[2] - r[1]) / step) + 1
-			else c++
+			step = (split(a[i], r, ":") == 2 && r[2] > 0) ? r[2] : 1
+			if (split(r[1], r, "-") != 2) r[2] = r[1]
+			for (j = r[1] + 0; j <= r[2] + 0; j += step) { set[j]; c++ }
 		}
 		return c
+	}
+	# The array range of a JobID such as 1234_7 or 1234_[6-29]
+	function job_range(id) { sub(/^[^_]*_\[?/, "", id); sub(/\]$/, "", id); return id }
+	# The array range (-a/--array) of an sbatch command line, if any. The options of the job
+	# script after --wrap are not searched (other script arguments may be taken by mistake).
+	function array_option(line,   n, i, t, r) {
+		sub(/ --wrap.*/, "", line)
+		n = split(line, t, " ")
+		for (i = 2; i <= n; i++) {
+			if (t[i] ~ /^--array=/) r = substr(t[i], 9)
+			else if (t[i] == "-a" || t[i] == "--array") r = t[i + 1]
+			else if (t[i] ~ /^-a[0-9]/) r = substr(t[i], 3)
+			else continue
+			gsub(/["\047]/, "", r)
+			return (r ~ /^[0-9][0-9,:%-]*$/) ? r : ""
+		}
+		return ""
+	}
+	# Compress the indices from LO to HI which are not in KNOWN, such as 1,3-12: missing(KNOWN, LO, HI[, SET])
+	# With SET, only the indices in SET are included.
+	function missing(known, lo, hi, set,   i, start, out, all) {
+		all = (length(set) == 0)
+		for (i = lo; i <= hi + 1; i++) {
+			if (i <= hi && (all || i in set) && !(i in known)) { if (start == "") start = i; continue }
+			if (start != "") { out = out (out ? "," : "") start (i - 1 > start ? "-" (i - 1) : ""); start = "" }
+		}
+		return out
 	}
 	# The GPU usage of a step of an array job: gpu_step(JOB, STEP_GPUS, NTASKS, TRESUsageInMax, TRESUsageInAve)
 	# Slurm measures gres/gpuutil per (step) task as the sum of the utilization of the GPUs used by the task,
@@ -217,7 +251,7 @@ fi
 	$1 == "squeue" {		# Pending jobs from squeue, such as 1234_[6-29] or 1234_6
 		queued = 1
 		notstarted = notstarted (notstarted ? ", " : "") $2 " (" $3 ")"
-		nnotstarted += count_jobs($2)
+		add_range(job_range($2), known)
 		next
 	}
 	# The SLUID of the job array is that of the record with the array job ID as JobIDRaw
@@ -240,7 +274,7 @@ fi
 	}
 	$1 ~ /\[/ {			# Array jobs not started, such as 1234_[16-100%4], pending or cancelled
 		split($3, a, " "); notstarted = notstarted (notstarted ? ", " : "") $1 " (" a[1] ")"
-		nnotstarted += count_jobs($1)
+		add_range(job_range($1), known)
 		next
 	}
 	{				# An array job
@@ -248,6 +282,7 @@ fi
 		if (!(job in state)) order[++njobs] = job
 		split($3, s, " "); state[job] = s[1]	# "CANCELLED by 123" -> "CANCELLED"
 		raw2job[$2] = job
+		add_range(job_range(job), known)
 		elapsed[job] = $4; cpu[job] += time2sec($5); ncpus[job] = $6 ? $6 : 1
 		alloc[job] = to_bytes(tres("mem", $7))
 		ngpus[job] = tres("gres/gpu", $7) + 0
@@ -261,6 +296,16 @@ fi
 		if (!user) {
 			user = $13; group = $14; account = $15; partition = $16
 			jobname = $17; for (i = 18; i <= NF; i++) jobname = jobname "|" $i
+			if (have_submitline) {
+				# Split "JobName|SubmitLine" before the sbatch command (assuming that the job name
+				# does not contain "|sbatch "), or else at the last "|".
+				if (match(jobname, /\|[^ |]*sbatch( |$)/)) {
+					submit = substr(jobname, RSTART + 1); jobname = substr(jobname, 1, RSTART - 1)
+				} else {
+					submit = jobname; sub(/.*\|/, "", submit); sub(/\|[^|]*$/, "", jobname)
+				}
+				range = array_option(submit)
+			}
 		}
 	}
 	END {
@@ -268,7 +313,20 @@ fi
 		underline = heading; gsub(/./, "=", underline)
 		print heading; print underline; print ""
 		if (sluid != "") printf "%-19s %s\n", "Job SLUID:", sluid
-		printf "%-19s %s\n", "Jobs in array:", njobs + nnotstarted
+		if (range != "") printf "%-19s %s\n", "Array range:", range " (" add_range(range, inrange) " jobs)"
+		printf "%-19s %s\n", "Jobs found:", length(known)
+		# The array jobs without a Slurm record: those of the array range, or else the gaps between the jobs found.
+		if (range != "") {
+			lo = hi = ""; for (i in inrange) { if (lo == "" || i + 0 < lo) lo = i + 0; if (hi == "" || i + 0 > hi) hi = i + 0 }
+			norecord = missing(known, lo, hi, inrange)
+		} else {
+			lo = hi = ""; for (i in known) { if (lo == "" || i + 0 < lo) lo = i + 0; if (hi == "" || i + 0 > hi) hi = i + 0 }
+			if (lo != "") norecord = missing(known, lo, hi)
+		}
+		if (norecord != "") {
+			printf "%-19s %s\n", "No Slurm record:", norecord
+			printf "%-19s %s\n", "", "(array jobs which were cancelled while pending are not recorded by Slurm)"
+		}
 		printf "%-19s %s\n", "JobName:", (jobname != "" ? jobname : "n/a")
 		printf "%-19s %s\n", "User/Group:", user "/" group (fullname != "" ? " (" fullname ")" : "")
 		printf "%-19s %s\n", "Account:", (account != "" ? account : "n/a")

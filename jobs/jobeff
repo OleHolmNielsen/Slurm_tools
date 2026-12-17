@@ -254,7 +254,11 @@ echo "${heading//?/=}"	# Underline of the same length
 echo
 printf "%-${label_width}s %s\n" "Parameter" "Value" "---------" "-----"	# Column headings, aligned as in field()
 field "Job ID" "$raw_id"
-[[ $id == *_* ]] && field "Array Job ID" "$id"
+if [[ $id == *_* ]]
+then
+	field "Array Job ID" "$id"
+	field "" "(a summary of all jobs of the array is printed by: jobarrayeff ${id%%_*})"
+fi
 [ -n "$sluid" ] && field "Job SLUID" "$sluid"
 field "JobName" "${jobname:-n/a}"
 field "Cluster" "$cluster"
