@@ -414,38 +414,30 @@ The report contains:
 
 The exit codes are as for ``jobeff``, except that 4 means that the job is not a job array.
 
-Example output from ```jobarrayeff```, run on a login node where ``sstat`` cannot reach the compute nodes:
+Example output from ```jobarrayeff```:
 
 ```
-Efficiency report for Slurm job array 11498695
+Efficiency report for Slurm job array 11504553
 ==============================================
 
-Job SLUID:          s8FXM9ZT4PT900
-Jobs found:         24
+Job SLUID:          s8FXMA28F48N00
+Array range:        1-3 (3 jobs)
+Jobs found:         3
 JobName:            array_test
 User/Group:         user1/group1 (Full Name)
 Account:            account1
-Partition:          a100el9,h200el9,sm3090el9_768,sm3090el9
-Cores per job:      8
-Memory per job:     18.00 GB
-GPUs per job:       1 (rtx3090,a100)
+Partition:          xeon24el9_test
+Cores per job:      1
+Memory per job:     9.77 GB
 
-Job ArrayId      State         Partition          Elapsed  CPU eff    Mem used  Mem eff  GPU util     GPU mem
-11498695_0       COMPLETED     sm3090el9         18:12:01   15.86%     4.06 GB   22.56%    21.00%     1.11 GB
-11498695_1       COMPLETED     sm3090el9_768     17:54:10   15.89%     4.07 GB   22.63%    21.00%     1.11 GB
-11498695_2       COMPLETED     sm3090el9         17:23:18   15.86%     4.07 GB   22.59%    20.00%     1.08 GB
-11498695_3       RUNNING       a100el9           17:26:18      n/a         n/a      n/a       n/a         n/a
-11498695_4       RUNNING       sm3090el9         17:15:32      n/a         n/a      n/a       n/a         n/a
-11498695_5       RUNNING       a100el9           13:18:09      n/a         n/a      n/a       n/a         n/a
-11498695_6       RUNNING       a100el9           13:07:07      n/a         n/a      n/a       n/a         n/a
+Job ArrayId      State         Partition           Elapsed  CPU eff    Mem used  Mem eff
+11504553_1       COMPLETED     xeon24el9_test     00:00:30    0.08%     2.23 MB    0.02%
+11504553_2       COMPLETED     xeon24el9_test     00:00:30    0.08%     2.23 MB    0.02%
+11504553_3       COMPLETED     xeon24el9_test     00:00:30    0.08%     2.09 MB    0.02%
 
-Jobs listed:        7 (COMPLETED 3, RUNNING 4)
-Not started:        11498695_[7-23%12] (PENDING)
-Please note:        sstat gave no data for 4 running job(s), shown as n/a
-                    (sstat must contact slurmd on the compute nodes)
-CPU efficiency:     min 15.86%, max 15.89%, total 15.87% of 17-19:55:52 core-walltime
-Memory efficiency:  min 22.56%, max 22.63%, avg 22.59% (largest memory used 4.07 GB)
-GPU utilization:    min 20.00%, max 21.00%, avg 20.67% (per GPU, largest GPU memory used 1.11 GB)
+Jobs listed:        3 (COMPLETED 3)
+CPU efficiency:     min 0.08%, max 0.08%, total 0.08% of 00:01:30 core-walltime
+Memory efficiency:  min 0.02%, max 0.02%, avg 0.02% (largest memory used 2.23 MB)
 ```
 
 ### jobmail
