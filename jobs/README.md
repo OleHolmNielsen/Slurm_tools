@@ -281,7 +281,7 @@ The job efficiency data are read from the Slurm database with ``sacct``.
 For a running job, the statistics so far are printed, and the job steps still running are read with ``sstat``.
 The report contains:
 
-* Job ID, Array Job ID (for array tasks), Job SLUID, cluster, partition, node list, user/group with the user's full name (from the passwd GECOS field, if available), Slurm account, working directory (``WorkDir`` from ``sacct``) and job state with exit code.
+* Job ID, Array Job ID (for array tasks), Job SLUID, job name (``JobName``), cluster, partition, node list, user/group with the user's full name (from the passwd GECOS field, if available), Slurm account, working directory (``WorkDir`` from ``sacct``) and job state with exit code.
 * Submit, start and end times, and the elapsed time.
 * Number of nodes and cores per node.
 * CPU time used and CPU efficiency relative to the core-walltime.
@@ -321,6 +321,7 @@ Parameter           Value
 ---------           -----
 Job ID:             11326159
 Job SLUID:          s8FXM7Z40K2Q00
+JobName:            gpu_test
 Cluster:            niflheim
 Partition:          h200el9
 NodeList:           sd656
