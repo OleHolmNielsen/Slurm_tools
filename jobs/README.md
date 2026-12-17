@@ -397,6 +397,10 @@ The report contains:
 * The jobs not started, which are read with ``squeue`` while the array is in the queue
   (``slurmctld`` may have split pending jobs off from the array record before they are in the Slurm database),
   and otherwise from ``sacct``. Jobs which were cancelled before they started are also listed here.
+  They are printed as compressed ranges per state, with the array throttle (if any), such as ``1234_[14-35%14] (PENDING)``.
+  If no array job has started yet, the requested cores, memory and GPUs per job are shown.
+* Running jobs are shown as ``n/a`` if ``sstat`` gives no data for them:
+  ``sstat`` contacts ``slurmd`` on the compute nodes, which may not be reachable from a login node.
 * A summary over all jobs: the number of jobs in each state, the min/max and total CPU efficiency,
   the min/max/average memory efficiency and the largest memory used, and for GPU jobs the min/max/average
   GPU utilization and the largest GPU memory used.

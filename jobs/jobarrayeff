@@ -84,7 +84,7 @@ then
 fi
 # The memory sizes are printed in bytes (--noconvert) and the times in the standard format.
 export SLURM_TIME_FORMAT=standard
-fields=JobID,JobIDRaw,State,ElapsedRaw,TotalCPU,AllocCPUS,AllocTRES,TRESUsageInTot,TRESUsageInMax,TRESUsageInAve,NTasks,$sluid_field,User,Group,Account,Partition,JobName$submitline_field
+fields=JobID,JobIDRaw,State,ElapsedRaw,TotalCPU,AllocCPUS,AllocTRES,TRESUsageInTot,TRESUsageInMax,TRESUsageInAve,NTasks,ReqTRES,$sluid_field,User,Group,Account,Partition,JobName$submitline_field
 # Read the sacct data of a job into sacct_data: read_sacct JOBID
 function read_sacct() {
 	local status
@@ -130,7 +130,7 @@ squeue_data=$(squeue -h -j "$arrayid" -t PD -o '%i|%T' 2>/dev/null)
 
 # The user's full name is the first comma-separated item of the passwd GECOS field,
 # where "&" stands for the capitalized login name (as in jobeff). It may be missing.
-user=$(awk -F'|' '$1 !~ /\./ && $13 != "" { print $13; exit }' <<< "$sacct_data")
+user=$(awk -F'|' '$1 !~ /\./ && $14 != "" { print $14; exit }' <<< "$sacct_data")
 fullname=$(getent passwd "$user" 2>/dev/null | cut -d: -f5 | cut -d, -f1)
 fullname=${fullname//&/${user^}}
 
@@ -191,6 +191,13 @@ fi
 		return (d ? d "-" : "") sprintf("%02d:%02d:%02d", int(t % 86400 / 3600), int(t % 3600 / 60), t % 60)
 	}
 	function pct(x) { return sprintf("%.2f%%", x) }
+	# The GPU type(s), if any, from TRES entries such as gres/gpu:a100=1
+	function gpu_type(str,   n, i, a, b, types) {
+		n = split(str, a, ",")
+		for (i = 1; i <= n; i++)
+			if (a[i] ~ /^gres\/gpu:/) { split(a[i], b, /[:=]/); types = types (types ? "," : "") b[2] }
+		return types
+	}
 	# Add the array indices of a range such as 7, 6-29 or 1,3,5-9:2%4 (with a step and a throttle)
 	# to the array SET, and return the number of indices: add_range(RANGE, SET)
 	function add_range(range, set,   n, i, a, r, step, j, c) {
@@ -221,8 +228,9 @@ fi
 		return ""
 	}
 	# Record the array jobs not started of a JobID such as 1234_7 or 1234_[6-29%4] in STATE.
-	# They are printed per state as compressed ranges.
+	# They are printed per state as compressed ranges, with the array throttle (such as %4), if any.
 	function not_started(id, state,   tmp, i) {
+		if (match(id, /%[0-9]+/)) throttle[state] = substr(id, RSTART, RLENGTH)
 		split("", tmp)
 		add_range(job_range(id), tmp)
 		if (!(state in ns_lo)) { ns_states[++ns_n] = state; ns_lo[state] = ns_hi[state] = "" }
@@ -267,11 +275,28 @@ fi
 	}
 	# The SLUID of the job array is that of the record with the array job ID as JobIDRaw
 	# (the record of the pending jobs, or else of the last array job started).
-	have_sluid && $1 !~ /\./ && $2 == arrayid && $1 != "sstat" { sluid = $12 }
+	have_sluid && $1 !~ /\./ && $2 == arrayid && $1 != "sstat" { sluid = $13 }
+	# The array parameters from the first record of an array job (started or not).
+	!user && $1 != "sstat" && $1 !~ /\./ && $14 != "" {
+		user = $14; group = $15; account = $16; partition = $17
+		reqtres = $12		# The requested resources (ReqTRES), used if no array job has started
+		jobname = $18; for (i = 19; i <= NF; i++) jobname = jobname "|" $i
+		if (have_submitline) {
+			# Split "JobName|SubmitLine" before the sbatch command (assuming that the job name
+			# does not contain "|sbatch "), or else at the last "|".
+			if (match(jobname, /\|[^ |]*sbatch( |$)/)) {
+				submit = substr(jobname, RSTART + 1); jobname = substr(jobname, 1, RSTART - 1)
+			} else {
+				submit = jobname; sub(/.*\|/, "", submit); sub(/\|[^|]*$/, "", jobname)
+			}
+			range = array_option(submit)
+		}
+	}
 	queued && $1 !~ /\./ && $3 == "PENDING" { next }	# Already listed from squeue
 	$1 == "sstat" {			# A running step of an array job, by the raw job ID: add its memory and CPU time.
 		split($2, a, "."); job = raw2job[a[1]]
 		if (job == "") next
+		sstat_ok[job]
 		mem = to_bytes(tres("mem", $3)); if (mem > used[job]) used[job] = mem
 		cpu[job] += time2sec(tres("cpu", $3))
 		gpu_step(job, 0, $6, $4, $5)
@@ -296,27 +321,7 @@ fi
 		elapsed[job] = $4; cpu[job] += time2sec($5); ncpus[job] = $6 ? $6 : 1
 		alloc[job] = to_bytes(tres("mem", $7))
 		ngpus[job] = tres("gres/gpu", $7) + 0
-		if (ngpus[job] > 0 && !gpus) {
-			gpus = ngpus[job]
-			# The GPU type(s), if any, from AllocTRES entries such as gres/gpu:a100=1
-			n = split($7, a, ",")
-			for (i = 1; i <= n; i++)
-				if (a[i] ~ /^gres\/gpu:/) { split(a[i], b, /[:=]/); gpu_types = gpu_types (gpu_types ? "," : "") b[2] }
-		}
-		if (!user) {
-			user = $13; group = $14; account = $15; partition = $16
-			jobname = $17; for (i = 18; i <= NF; i++) jobname = jobname "|" $i
-			if (have_submitline) {
-				# Split "JobName|SubmitLine" before the sbatch command (assuming that the job name
-				# does not contain "|sbatch "), or else at the last "|".
-				if (match(jobname, /\|[^ |]*sbatch( |$)/)) {
-					submit = substr(jobname, RSTART + 1); jobname = substr(jobname, 1, RSTART - 1)
-				} else {
-					submit = jobname; sub(/.*\|/, "", submit); sub(/\|[^|]*$/, "", jobname)
-				}
-				range = array_option(submit)
-			}
-		}
+		if (ngpus[job] > 0 && !gpus) { gpus = ngpus[job]; gpu_types = gpu_type($7) }
 	}
 	END {
 		heading = "Efficiency report for Slurm job array " arrayid
@@ -341,13 +346,21 @@ fi
 		printf "%-19s %s\n", "User/Group:", user "/" group (fullname != "" ? " (" fullname ")" : "")
 		printf "%-19s %s\n", "Account:", (account != "" ? account : "n/a")
 		printf "%-19s %s\n", "Partition:", partition
-		printf "%-19s %s\n", "Cores per job:", ncpus[order[1]]
-		printf "%-19s %s\n", "Memory per job:", bytes2str(alloc[order[1]])
-		if (gpus) printf "%-19s %s\n", "GPUs per job:", gpus (gpu_types ? " (" gpu_types ")" : "")
+		# The resources per job: allocated to the first array job started, or else requested.
+		if (njobs) {
+			printf "%-19s %s\n", "Cores per job:", ncpus[order[1]]
+			printf "%-19s %s\n", "Memory per job:", bytes2str(alloc[order[1]])
+			if (gpus) printf "%-19s %s\n", "GPUs per job:", gpus (gpu_types ? " (" gpu_types ")" : "")
+		} else {
+			printf "%-19s %s\n", "Cores per job:", tres("cpu", reqtres) " (requested)"
+			printf "%-19s %s\n", "Memory per job:", bytes2str(to_bytes(tres("mem", reqtres))) " (requested)"
+			if ((v = tres("gres/gpu", reqtres)) != "")
+				printf "%-19s %s\n", "GPUs per job:", v ((t = gpu_type(reqtres)) ? " (" t ")" : "") " (requested)"
+		}
 		print ""
 		# The GPU columns are only printed if the jobs were allocated GPUs.
 		fmt = "%-16s %-13s %12s %8s %11s %8s" (gpus ? " %9s %11s" : "%s%s") "\n"
-		printf fmt, "Job ArrayId", "State", "Elapsed", "CPU eff", "Mem used", "Mem eff", \
+		if (njobs) printf fmt, "Job ArrayId", "State", "Elapsed", "CPU eff", "Mem used", "Mem eff", \
 			(gpus ? "GPU util" : ""), (gpus ? "GPU mem" : "")
 		# Sort the jobs by the array index (insertion sort, as POSIX awk has no sort function).
 		for (i = 1; i <= njobs; i++) {
@@ -361,6 +374,13 @@ fi
 		for (i = 1; i <= njobs; i++) {
 			job = order[i]
 			nstate[state[job]]++
+			# Without sstat data (sstat may fail, for example if the node cannot be reached),
+			# the statistics so far of a running job are unknown: skip them in the summary.
+			if (state[job] == "RUNNING" && !(job in sstat_ok)) {
+				nodata++
+				printf fmt, job, state[job], time2str(elapsed[job]), "n/a", "n/a", "n/a", (gpus ? "n/a" : ""), (gpus ? "n/a" : "")
+				continue
+			}
 			corewall = elapsed[job] * ncpus[job]
 			cpueff = memeff = "n/a"
 			if (corewall > 0) {
@@ -389,10 +409,10 @@ fi
 			}
 			printf fmt, job, state[job], time2str(elapsed[job]), cpueff, bytes2str(used[job]), memeff, gpuutil, gpumem
 		}
-		print ""
+		if (njobs) print ""
 		states = ""
 		for (st in nstate) states = states (states ? ", " : "") st " " nstate[st]
-		printf "%-19s %s\n", "Jobs listed:", njobs " (" states ")"
+		printf "%-19s %s\n", "Jobs listed:", njobs + 0 (njobs ? " (" states ")" : "")
 		# The jobs not started per state, such as 1234_[4-20] (PENDING)
 		notstarted = ""
 		for (k = 1; k <= ns_n; k++) {
@@ -401,9 +421,14 @@ fi
 				if (i <= ns_hi[st] && ((st, i) in ns)) { if (start == "") start = i; continue }
 				if (start != "") { r = r (r ? "," : "") start (i - 1 > start ? "-" (i - 1) : ""); start = "" }
 			}
-			notstarted = notstarted (notstarted ? ", " : "") arrayid "_" (r ~ /[-,]/ ? "[" r "]" : r) " (" st ")"
+			r = r throttle[st]
+			notstarted = notstarted (notstarted ? ", " : "") arrayid "_" (r ~ /[-,%]/ ? "[" r "]" : r) " (" st ")"
 		}
 		if (notstarted) printf "%-19s %s\n", "Not started:", notstarted
+		if (nodata) {
+			printf "%-19s %s\n", "Please note:", "sstat gave no data for " nodata " running job(s), shown as n/a"
+			printf "%-19s %s\n", "", "(sstat must contact slurmd on the compute nodes)"
+		}
 		if (cpu_n)
 			printf "%-19s %s\n", "CPU efficiency:", "min " pct(cpu_min) ", max " pct(cpu_max) \
 				", total " pct(cpu_tot / corewall_tot * 100) " of " time2str(corewall_tot) " core-walltime"
