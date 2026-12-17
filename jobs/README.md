@@ -395,7 +395,9 @@ The report contains:
   so the jobs of the array range without a record are listed as ``No Slurm record``.
   If the array range is unknown, the gaps between the jobs found are listed instead.
 * Job name, user/group with the user's full name, account, partition, and the cores, memory and GPUs per job.
-* For each job (sorted by the array index): state, elapsed time, CPU efficiency, memory used and memory efficiency,
+  If the array was submitted to several partitions, the partition list is read from the ``sbatch`` command line (``SubmitLine``),
+  or else from the jobs not started. If neither has it, the partitions in which the jobs ran are listed.
+* For each job (sorted by the array index): state, the partition in which the job ran, elapsed time, CPU efficiency, memory used and memory efficiency,
   calculated as in ``jobeff``.
   If the jobs were allocated GPUs, also the GPU utilization (the average per GPU, as in ``jobeff``) and the GPU memory used.
 * The jobs not started, which are read with ``squeue`` while the array is in the queue
@@ -412,37 +414,38 @@ The report contains:
 
 The exit codes are as for ``jobeff``, except that 4 means that the job is not a job array.
 
-Example output from ```jobarrayeff``` (some lines removed):
+Example output from ```jobarrayeff```, run on a login node where ``sstat`` cannot reach the compute nodes:
 
 ```
-Efficiency report for Slurm job array 11495778
+Efficiency report for Slurm job array 11498695
 ==============================================
 
-Job SLUID:          s8FXM9Z2TYB200
-Array range:        0-29 (30 jobs)
-Jobs found:         30
+Job SLUID:          s8FXM9ZT4PT900
+Jobs found:         24
 JobName:            array_test
 User/Group:         user1/group1 (Full Name)
 Account:            account1
-Partition:          sm3090el9
+Partition:          a100el9,h200el9,sm3090el9_768,sm3090el9
 Cores per job:      8
-Memory per job:     4.69 GB
-GPUs per job:       1 (rtx3090)
+Memory per job:     18.00 GB
+GPUs per job:       1 (rtx3090,a100)
 
-Job ArrayId      State              Elapsed  CPU eff    Mem used  Mem eff  GPU util     GPU mem
-11495778_0       COMPLETED         04:16:16   12.43%     1.20 GB   25.54%    17.00%    22.58 GB
-11495778_1       COMPLETED         04:16:49   12.43%     1.19 GB   25.39%    18.00%    22.71 GB
-11495778_2       COMPLETED         04:14:46   12.44%     1.20 GB   25.53%    17.00%    22.58 GB
-...
-11495778_25      COMPLETED         07:57:02   12.43%     1.36 GB   29.00%    20.00%    22.71 GB
-11495778_26      RUNNING           05:01:21   12.43%     1.25 GB   26.64%    17.00%    22.58 GB
-11495778_27      RUNNING           01:22:12   12.42%   982.86 MB   20.48%    17.00%    22.58 GB
+Job ArrayId      State         Partition          Elapsed  CPU eff    Mem used  Mem eff  GPU util     GPU mem
+11498695_0       COMPLETED     sm3090el9         18:12:01   15.86%     4.06 GB   22.56%    21.00%     1.11 GB
+11498695_1       COMPLETED     sm3090el9_768     17:54:10   15.89%     4.07 GB   22.63%    21.00%     1.11 GB
+11498695_2       COMPLETED     sm3090el9         17:23:18   15.86%     4.07 GB   22.59%    20.00%     1.08 GB
+11498695_3       RUNNING       a100el9           17:26:18      n/a         n/a      n/a       n/a         n/a
+11498695_4       RUNNING       sm3090el9         17:15:32      n/a         n/a      n/a       n/a         n/a
+11498695_5       RUNNING       a100el9           13:18:09      n/a         n/a      n/a       n/a         n/a
+11498695_6       RUNNING       a100el9           13:07:07      n/a         n/a      n/a       n/a         n/a
 
-Jobs listed:        28 (COMPLETED 26, RUNNING 2)
-Not started:        11495778_[28-29] (PENDING)
-CPU efficiency:     min 12.42%, max 12.44%, total 12.43% of 51-19:31:52 core-walltime
-Memory efficiency:  min 20.48%, max 29.00%, avg 26.66% (largest memory used 1.36 GB)
-GPU utilization:    min 17.00%, max 20.00%, avg 17.93% (per GPU, largest GPU memory used 22.71 GB)
+Jobs listed:        7 (COMPLETED 3, RUNNING 4)
+Not started:        11498695_[7-23%12] (PENDING)
+Please note:        sstat gave no data for 4 running job(s), shown as n/a
+                    (sstat must contact slurmd on the compute nodes)
+CPU efficiency:     min 15.86%, max 15.89%, total 15.87% of 17-19:55:52 core-walltime
+Memory efficiency:  min 22.56%, max 22.63%, avg 22.59% (largest memory used 4.07 GB)
+GPU utilization:    min 20.00%, max 21.00%, avg 20.67% (per GPU, largest GPU memory used 1.11 GB)
 ```
 
 ### jobmail

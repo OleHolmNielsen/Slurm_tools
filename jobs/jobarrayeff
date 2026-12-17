@@ -244,6 +244,20 @@ fi
 			if (ns_hi[state] == "" || i > ns_hi[state]) ns_hi[state] = i
 		}
 	}
+	# The partition list (-p/--partition) of an sbatch command line, if any. To avoid taking an argument of
+	# the job script by mistake, all partitions in which the array jobs have run must be in the list.
+	function partition_option(line,   n, i, t, r, q) {
+		sub(/ --wrap.*/, "", line)
+		n = split(line, t, " ")
+		for (i = 2; i <= n && r == ""; i++) {
+			if (t[i] ~ /^--partition=/) r = substr(t[i], 13)
+			else if (t[i] == "-p" || t[i] == "--partition") r = t[i + 1]
+			else if (t[i] ~ /^-p./) r = substr(t[i], 3)
+		}
+		gsub(/["\047]/, "", r)
+		for (q in ran_in) if (index("," r ",", "," q ",") == 0) return ""
+		return r
+	}
 	# Compress the indices from LO to HI which are not in KNOWN, such as 1,3-12: missing(KNOWN, LO, HI[, SET])
 	# With SET, only the indices in SET are included.
 	function missing(known, lo, hi, set,   i, start, out, all) {
@@ -282,7 +296,7 @@ fi
 	have_sluid && $1 !~ /\./ && $2 == arrayid && $1 != "sstat" { sluid = $13 }
 	# The array parameters from the first record of an array job (started or not).
 	!user && $1 != "sstat" && $1 !~ /\./ && $14 != "" {
-		user = $14; group = $15; account = $16; partition = $17
+		user = $14; group = $15; account = $16
 		reqtres = $12		# The requested resources (ReqTRES), used if no array job has started
 		jobname = $18; for (i = 19; i <= NF; i++) jobname = jobname "|" $i
 		if (have_submitline) {
@@ -295,6 +309,12 @@ fi
 			}
 			range = array_option(submit)
 		}
+	}
+	# The record of a started job has the partition in which it runs, but the record of jobs
+	# which have not started has the list of all partitions to which the job was submitted.
+	$1 != "sstat" && $1 !~ /\./ && $17 != "" {
+		if ($17 ~ /,/ || $1 ~ /\[/ || $3 == "PENDING") submitted_to = $17
+		else if (!($17 in ran_in)) { ran_in[$17]; partitions = partitions (partitions ? "," : "") $17 }
 	}
 	queued && $1 !~ /\./ && $3 == "PENDING" { next }	# Already listed from squeue
 	$1 == "sstat" {			# A running step of an array job, by the raw job ID: add its memory and CPU time.
@@ -321,11 +341,17 @@ fi
 		if (!(job in state)) order[++njobs] = job
 		split($3, s, " "); state[job] = s[1]	# "CANCELLED by 123" -> "CANCELLED"
 		raw2job[$2] = job
+		job_partition[job] = ($17 == "" || $17 ~ /,/) ? "n/a" : $17	# A list: the job never started
+		if (length(job_partition[job]) > part_width) part_width = length(job_partition[job])
 		add_range(job_range(job), known)
 		elapsed[job] = $4; cpu[job] += time2sec($5); ncpus[job] = $6 ? $6 : 1
 		alloc[job] = to_bytes(tres("mem", $7))
 		ngpus[job] = tres("gres/gpu", $7) + 0
-		if (ngpus[job] > 0 && !gpus) { gpus = ngpus[job]; gpu_types = gpu_type($7) }
+		if (ngpus[job] > 0 && !gpus) gpus = ngpus[job]
+		# Collect all GPU types, as the jobs may run in partitions with different GPUs
+		n = split(gpu_type($7), a, ",")
+		for (i = 1; i <= n; i++)
+			if (!(a[i] in type_seen)) { type_seen[a[i]]; gpu_types = gpu_types (gpu_types ? "," : "") a[i] }
 	}
 	END {
 		heading = "Efficiency report for Slurm job array " arrayid
@@ -349,7 +375,11 @@ fi
 		printf "%-19s %s\n", "JobName:", (jobname != "" ? jobname : "n/a")
 		printf "%-19s %s\n", "User/Group:", user "/" group (fullname != "" ? " (" fullname ")" : "")
 		printf "%-19s %s\n", "Account:", (account != "" ? account : "n/a")
-		printf "%-19s %s\n", "Partition:", partition
+		# The partition list from the submit line, or from the jobs not started, or else the partitions used.
+		partition = have_submitline ? partition_option(submit) : ""
+		if (partition == "") partition = submitted_to
+		if (partition == "") partition = partitions
+		printf "%-19s %s\n", "Partition:", (partition != "" ? partition : "n/a")
 		# The resources per job: allocated to the first array job started, or else requested.
 		if (njobs) {
 			printf "%-19s %s\n", "Cores per job:", ncpus[order[1]]
@@ -363,12 +393,13 @@ fi
 		}
 		print ""
 		# The GPU columns are only printed if the jobs were allocated GPUs.
-		fmt = "%-16s %-13s %12s %8s %11s %8s" (gpus ? " %9s %11s" : "%s%s") "\n"
+		if (part_width < 9) part_width = 9	# The width of the heading "Partition"
+		fmt = "%-16s %-13s %-" part_width "s %12s %8s %11s %8s" (gpus ? " %9s %11s" : "%s%s") "\n"
 		# The table is omitted if there are more than maxlines jobs (option -m), but the summary is computed.
 		table = njobs && (maxlines == 0 || njobs <= maxlines)
 		if (njobs && !table)
 			printf "(The table of %d jobs is omitted: run \"jobarrayeff %s\" to see it)\n", njobs, arrayid
-		if (table) printf fmt, "Job ArrayId", "State", "Elapsed", "CPU eff", "Mem used", "Mem eff", \
+		if (table) printf fmt, "Job ArrayId", "State", "Partition", "Elapsed", "CPU eff", "Mem used", "Mem eff", \
 			(gpus ? "GPU util" : ""), (gpus ? "GPU mem" : "")
 		# Sort the jobs by the array index (insertion sort, as POSIX awk has no sort function).
 		for (i = 1; i <= njobs; i++) {
@@ -386,7 +417,7 @@ fi
 			# the statistics so far of a running job are unknown: skip them in the summary.
 			if (state[job] == "RUNNING" && !(job in sstat_ok)) {
 				nodata++
-				if (table) printf fmt, job, state[job], time2str(elapsed[job]), "n/a", "n/a", "n/a", (gpus ? "n/a" : ""), (gpus ? "n/a" : "")
+				if (table) printf fmt, job, state[job], job_partition[job], time2str(elapsed[job]), "n/a", "n/a", "n/a", (gpus ? "n/a" : ""), (gpus ? "n/a" : "")
 				continue
 			}
 			corewall = elapsed[job] * ncpus[job]
@@ -415,7 +446,7 @@ fi
 				gpumem = bytes2str(gpu_mem[job])
 				if (gpu_mem[job] > gpu_mem_max) gpu_mem_max = gpu_mem[job]
 			}
-			if (table) printf fmt, job, state[job], time2str(elapsed[job]), cpueff, bytes2str(used[job]), memeff, gpuutil, gpumem
+			if (table) printf fmt, job, state[job], job_partition[job], time2str(elapsed[job]), cpueff, bytes2str(used[job]), memeff, gpuutil, gpumem
 		}
 		if (njobs) print ""
 		states = ""
