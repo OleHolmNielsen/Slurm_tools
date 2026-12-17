@@ -236,6 +236,11 @@ then
 	running_steps=$(cut -s -d'|' -f1-4 <<< "$running_steps")
 fi
 [ -n "$running_steps" ] && steps+=$'\n'"$running_steps"
+# A running job always has running steps (at least the batch or extern step), so if sstat gave
+# no data (it must contact slurmd on the compute nodes, which may not be reachable from a login node),
+# the CPU, memory and GPU usage so far are unknown and are shown as n/a.
+nodata=0
+[[ $running -eq 1 && -z $running_steps ]] && nodata=1
 
 if [ $debug -eq 1 ]
 then
@@ -274,6 +279,11 @@ field "WorkDir" "${workdir:-n/a}"
 if [ $running -eq 1 ]
 then
 	field "State" "$state (statistics so far)"
+	if [ $nodata -eq 1 ]
+	then
+		field "Please note" "sstat gave no data for the running job steps, shown as n/a"
+		field "" "(sstat must contact slurmd on the compute nodes)"
+	fi
 else
 	field "State" "$state (exit code ${exitcode%%:*})"	 # ExitCode is "exit:signal"
 fi
@@ -298,8 +308,14 @@ for t in $(cut -s -d'|' -f2 <<< "$running_steps" | tres cpu); do
 	cputime=$((cputime + $(time2sec "$t")))
 done
 corewalltime=$((walltime * ncpus))
-field "CPU Utilized" "$(time2str $cputime)"
-field "CPU Efficiency" "$(calc %.2f "$corewalltime ? $cputime / $corewalltime * 100 : 0")% of $(time2str $corewalltime) core-walltime"
+if [ $nodata -eq 1 ]
+then
+	field "CPU Utilized" "n/a"
+	field "CPU Efficiency" "n/a of $(time2str $corewalltime) core-walltime"
+else
+	field "CPU Utilized" "$(time2str $cputime)"
+	field "CPU Efficiency" "$(calc %.2f "$corewalltime ? $cputime / $corewalltime * 100 : 0")% of $(time2str $corewalltime) core-walltime"
+fi
 
 ### Memory usage report
 
@@ -315,7 +331,12 @@ while IFS='|' read -r step tot max ave; do
 		task_ave=$(tres mem <<< "$ave")
 	fi
 done <<< "$steps"
-field "Memory Utilized" "$(bytes2str $used)"
+if [ $nodata -eq 1 ]
+then
+	field "Memory Utilized" "n/a"
+else
+	field "Memory Utilized" "$(bytes2str $used)"
+fi
 
 # Memory allocated, per core or per node. sacct's parsable output does not tell which
 # was requested, but the JSON output does (needs jq; otherwise assume per node).
@@ -327,8 +348,14 @@ if command -v jq > /dev/null &&
 then
 	per=core divisor=$ncpus
 fi
-field "Memory Efficiency" "$(calc %.2f "$allocated ? $used / $allocated * 100 : 0")% of $(bytes2str $allocated) ($(bytes2str $((allocated / divisor)))/$per)"
-if (( ${task_ave:-0} > 0 && ${task_max:-0} > task_ave ))
+if [ $nodata -eq 1 ]
+then
+	memeff="n/a"
+else
+	memeff="$(calc %.2f "$allocated ? $used / $allocated * 100 : 0")%"
+fi
+field "Memory Efficiency" "$memeff of $(bytes2str $allocated) ($(bytes2str $((allocated / divisor)))/$per)"
+if [ $nodata -eq 0 ] && (( ${task_ave:-0} > 0 && ${task_max:-0} > task_ave ))
 then
 	field "Please note" "The task which had the largest memory consumption"
 	field "" "differs by $(calc %.2f "($task_max - $task_ave) / $task_ave * 100")% from the average task max memory consumption"
@@ -339,14 +366,21 @@ fi
 # Usage over all steps: the lowest task minimum, the highest task maximum, and the highest step average.
 if [[ $alloc == *gres/gpu* ]]
 then
-	usage=$(step_usage -o AllocTRES,NTasks,TRESUsageInMin,TRESUsageInMax,TRESUsageInAve)
-	min=$(cut -d'|' -f3 <<< "$usage") max=$(cut -d'|' -f4 <<< "$usage") ave=$(cut -d'|' -f5 <<< "$usage")
 	ngpus=$(tres gres/gpu <<< "$alloc")
 	gpus="gres/gpu=$ngpus"
 	# The GPU type(s), if any, from AllocTRES entries such as gres/gpu:a100=1
 	gpu_types=$(grep -oE '(^|,)gres/gpu:[^=,]+' <<< "$alloc" | cut -d: -f2 | paste -sd,)
 	field "GPUs per node" "$((ngpus / nnodes))${gpu_types:+ ($gpu_types)}"
 	field "GPU AllocTRES" "$alloc"
+fi
+if [[ $alloc == *gres/gpu* && $nodata -eq 1 ]]
+then
+	field "GPU utilization" "n/a (per GPU, $gpus)"
+	field "GPU memory" "n/a ($gpus)"
+elif [[ $alloc == *gres/gpu* ]]
+then
+	usage=$(step_usage -o AllocTRES,NTasks,TRESUsageInMin,TRESUsageInMax,TRESUsageInAve)
+	min=$(cut -d'|' -f3 <<< "$usage") max=$(cut -d'|' -f4 <<< "$usage") ave=$(cut -d'|' -f5 <<< "$usage")
 	# Slurm's gres/gpuutil is measured per task: the sum of the utilization of the GPUs used by the task,
 	# so a task using 4 GPUs may show up to 400%. Normalize each step's values to the utilization per GPU
 	# by multiplying by the step's tasks per GPU (NTasks / gres/gpu of the step's AllocTRES; the job's GPUs
