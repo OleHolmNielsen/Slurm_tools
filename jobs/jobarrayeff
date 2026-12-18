@@ -358,11 +358,18 @@ fi
 		underline = heading; gsub(/./, "=", underline)
 		print heading; print underline; print ""
 		if (sluid != "") printf "%-19s %s\n", "Job SLUID:", sluid
-		if (range != "") printf "%-19s %s\n", "Array range:", range " (" add_range(range, inrange) " jobs)"
+		if (range != "") {
+			n = add_range(range, inrange)
+			lo = hi = ""; for (i in inrange) { if (lo == "" || i + 0 < lo) lo = i + 0; if (hi == "" || i + 0 > hi) hi = i + 0 }
+			# Compress a range given as a list such as 0,1,2,3,7 to 0-3,7 (with the throttle, if any),
+			# unless the range as given is shorter (such as 1-99:2 with a step).
+			split("", none); compact = missing(none, lo, hi, inrange)
+			if (match(range, /%[0-9]+$/)) compact = compact substr(range, RSTART)
+			printf "%-19s %s\n", "Array range:", (length(compact) < length(range) ? compact : range) " (" n " jobs)"
+		}
 		printf "%-19s %s\n", "Jobs found:", length(known)
 		# The array jobs without a Slurm record: those of the array range, or else the gaps between the jobs found.
 		if (range != "") {
-			lo = hi = ""; for (i in inrange) { if (lo == "" || i + 0 < lo) lo = i + 0; if (hi == "" || i + 0 > hi) hi = i + 0 }
 			norecord = missing(known, lo, hi, inrange)
 		} else {
 			lo = hi = ""; for (i in known) { if (lo == "" || i + 0 < lo) lo = i + 0; if (hi == "" || i + 0 > hi) hi = i + 0 }

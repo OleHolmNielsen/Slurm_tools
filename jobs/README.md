@@ -391,6 +391,7 @@ The report contains:
   and the number of jobs found in the Slurm database and queue.
   The array range is read from the ``sacct`` field ``SubmitLine`` (Slurm 23.02 and later), if it was given
   on the ``sbatch`` command line with ``-a`` or ``--array`` (an ``#SBATCH --array`` line in the job script is not recorded there).
+  A range given as a list, such as ``0,1,2,3,7``, is printed compressed as ``0-3,7``.
   Array jobs which were cancelled while pending have no record in the Slurm database,
   so the jobs of the array range without a record are listed as ``No Slurm record``.
   If the array range is unknown, the gaps between the jobs found are listed instead.
