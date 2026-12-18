@@ -1,3 +1,22 @@
+Date: 18 December 2026
+----------------------
+
+jobarrayeff:
+
+* The "Cores per job" and "Memory per job" lines now say "(allocated)", because they show
+  what Slurm allocated to the jobs (such as the DefMemPerCPU of the partition if no memory
+  was requested), not the memory of the node.  If the array jobs were allocated different
+  amounts, for example in different partitions, the min-max range is printed.
+  Previously only the allocation of the first array job was shown.
+
+* An array range given as a list on the sbatch command line, such as --array=0,1,2,...,430,
+  is now printed compressed as 0-430 (with the array throttle, if any).
+
+jobeff:
+
+* The "Memory Efficiency" line now says "of ... allocated", such as
+  "99.94% of 80.00 GB allocated (10.00 GB/core)".
+
 Date: 07 December 2026
 ----------------------
 
