@@ -346,7 +346,7 @@ Cores per node:     8
 CPU Utilized:       3-09:18:13
 CPU Efficiency:     20.46% of 16-13:18:56 core-walltime
 Memory Utilized:    79.95 GB
-Memory Efficiency:  99.94% of 80.00 GB (10.00 GB/core)
+Memory Efficiency:  99.94% of 80.00 GB allocated (10.00 GB/core)
 Please note:        The task which had the largest memory consumption
                     differs by 100.02% from the average task max memory consumption
 GPUs per node:      1 (h200)
@@ -394,7 +394,9 @@ The report contains:
   Array jobs which were cancelled while pending have no record in the Slurm database,
   so the jobs of the array range without a record are listed as ``No Slurm record``.
   If the array range is unknown, the gaps between the jobs found are listed instead.
-* Job name, user/group with the user's full name, account, partition, and the cores, memory and GPUs per job.
+* Job name, user/group with the user's full name, account, partition, and the cores, memory and GPUs per job
+  which Slurm allocated to the jobs (for example the partition's ``DefMemPerCPU`` if no memory was requested).
+  If the jobs were allocated different amounts, the range is shown.
   If the array was submitted to several partitions, the partition list is read from the ``sbatch`` command line (``SubmitLine``),
   or else from the jobs not started. If neither has it, the partitions in which the jobs ran are listed.
 * For each job (sorted by the array index): state, the partition in which the job ran, elapsed time, CPU efficiency, memory used and memory efficiency,
@@ -427,8 +429,8 @@ JobName:            array_test
 User/Group:         user1/group1 (Full Name)
 Account:            account1
 Partition:          xeon24el9_test
-Cores per job:      1
-Memory per job:     9.77 GB
+Cores per job:      1 (allocated)
+Memory per job:     9.77 GB (allocated)
 
 Job ArrayId      State         Partition           Elapsed  CPU eff    Mem used  Mem eff
 11504553_1       COMPLETED     xeon24el9_test     00:00:30    0.08%     2.23 MB    0.02%

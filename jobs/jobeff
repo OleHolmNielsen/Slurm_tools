@@ -354,7 +354,7 @@ then
 else
 	memeff="$(calc %.2f "$allocated ? $used / $allocated * 100 : 0")%"
 fi
-field "Memory Efficiency" "$memeff of $(bytes2str $allocated) ($(bytes2str $((allocated / divisor)))/$per)"
+field "Memory Efficiency" "$memeff of $(bytes2str $allocated) allocated ($(bytes2str $((allocated / divisor)))/$per)"
 if [ $nodata -eq 0 ] && (( ${task_ave:-0} > 0 && ${task_max:-0} > task_ave ))
 then
 	field "Please note" "The task which had the largest memory consumption"

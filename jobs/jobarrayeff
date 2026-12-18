@@ -380,10 +380,23 @@ fi
 		if (partition == "") partition = submitted_to
 		if (partition == "") partition = partitions
 		printf "%-19s %s\n", "Partition:", (partition != "" ? partition : "n/a")
-		# The resources per job: allocated to the first array job started, or else requested.
+		# The resources per job: allocated by Slurm to the array jobs started, or else requested.
+		# The allocations may differ between the jobs (such as the DefMemPerCPU of the partition when
+		# the array was submitted to several partitions), and then the range is printed.
 		if (njobs) {
-			printf "%-19s %s\n", "Cores per job:", ncpus[order[1]]
-			printf "%-19s %s\n", "Memory per job:", bytes2str(alloc[order[1]])
+			cpu_lo = cpu_hi = mem_lo = mem_hi = ""
+			for (i = 1; i <= njobs; i++) {
+				job = order[i]
+				if (alloc[job] <= 0) continue	# Nothing allocated (the job has not started)
+				if (cpu_lo == "" || ncpus[job] < cpu_lo) cpu_lo = ncpus[job]
+				if (cpu_hi == "" || ncpus[job] > cpu_hi) cpu_hi = ncpus[job]
+				if (mem_lo == "" || alloc[job] < mem_lo) mem_lo = alloc[job]
+				if (mem_hi == "" || alloc[job] > mem_hi) mem_hi = alloc[job]
+			}
+			printf "%-19s %s\n", "Cores per job:", (cpu_lo == "" ? "n/a" : \
+				(cpu_lo == cpu_hi ? cpu_lo : cpu_lo "-" cpu_hi) " (allocated)")
+			printf "%-19s %s\n", "Memory per job:", (mem_lo == "" ? "n/a" : \
+				(mem_lo == mem_hi ? bytes2str(mem_lo) : bytes2str(mem_lo) " - " bytes2str(mem_hi)) " (allocated)")
 			if (gpus) printf "%-19s %s\n", "GPUs per job:", gpus (gpu_types ? " (" gpu_types ")" : "")
 		} else {
 			printf "%-19s %s\n", "Cores per job:", tres("cpu", reqtres) " (requested)"
