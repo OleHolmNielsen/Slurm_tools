@@ -75,6 +75,17 @@ function highest() { sort -h | tail -1 | grep . || echo n/a; }
 # Evaluate a floating point expression: calc FORMAT EXPRESSION
 function calc() { awk "BEGIN { printf \"$1\", $2 }"; }
 
+# The number per node of TOTAL (cores or GPUs) on the nnodes nodes: per_node TOTAL
+# The distribution over the nodes is not known if it is uneven, so then the average is given.
+function per_node() {
+	if (( $1 % nnodes == 0 ))
+	then
+		echo $(($1 / nnodes))
+	else
+		echo "$(calc %.1f "$1 / $nnodes") on average ($1 in total)"
+	fi
+}
+
 # Convert a memory size such as 40000M (or plain bytes) to bytes.
 function to_bytes() {
 	local value=${1:-0}
@@ -296,7 +307,7 @@ then
 	field "Cores" "1"
 else
 	field "Nodes" "$nnodes"
-	field "Cores per node" "$((ncpus / nnodes))"
+	field "Cores per node" "$(per_node $ncpus)"
 fi
 
 ### CPU report
@@ -370,7 +381,7 @@ then
 	gpus="gres/gpu=$ngpus"
 	# The GPU type(s), if any, from AllocTRES entries such as gres/gpu:a100=1
 	gpu_types=$(grep -oE '(^|,)gres/gpu:[^=,]+' <<< "$alloc" | cut -d: -f2 | paste -sd,)
-	field "GPUs per node" "$((ngpus / nnodes))${gpu_types:+ ($gpu_types)}"
+	field "GPUs per node" "$(per_node $ngpus)${gpu_types:+ ($gpu_types)}"
 	field "GPU AllocTRES" "$alloc"
 fi
 if [[ $alloc == *gres/gpu* && $nodata -eq 1 ]]

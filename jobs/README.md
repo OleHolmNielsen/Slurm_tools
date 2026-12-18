@@ -395,9 +395,11 @@ The report contains:
   Array jobs which were cancelled while pending have no record in the Slurm database,
   so the jobs of the array range without a record are listed as ``No Slurm record``.
   If the array range is unknown, the gaps between the jobs found are listed instead.
-* Job name, user/group with the user's full name, account, partition, and the cores, memory and GPUs per job
+* Job name, user/group with the user's full name, account, partition, and the nodes, cores, memory and GPUs per job
   which Slurm allocated to the jobs (for example the partition's ``DefMemPerCPU`` if no memory was requested).
   If the jobs were allocated different amounts, the range is shown.
+  The memory is the total per job, and per core or per node as it was requested (as in ``jobeff``).
+  For multi-node jobs the cores and GPUs per node are also shown (the average, if they are unevenly distributed).
   If the array was submitted to several partitions, the partition list is read from the ``sbatch`` command line (``SubmitLine``),
   or else from the jobs not started. If neither has it, the partitions in which the jobs ran are listed.
 * For each job (sorted by the array index): state, the partition in which the job ran, elapsed time, CPU efficiency, memory used and memory efficiency,
@@ -430,8 +432,9 @@ JobName:            array_test
 User/Group:         user1/group1 (Full Name)
 Account:            account1
 Partition:          xeon24el9_test
+Nodes per job:      1 (allocated)
 Cores per job:      1 (allocated)
-Memory per job:     9.77 GB (allocated)
+Memory per job:     9.77 GB (allocated, 9.77 GB/core)
 
 Job ArrayId      State         Partition           Elapsed  CPU eff    Mem used  Mem eff
 11504553_1       COMPLETED     xeon24el9_test     00:00:30    0.08%     2.23 MB    0.02%

@@ -12,10 +12,18 @@ jobarrayeff:
 * An array range given as a list on the sbatch command line, such as --array=0,1,2,...,430,
   is now printed compressed as 0-430 (with the array throttle, if any).
 
+* A new "Nodes per job" line, and for multi-node array jobs also the cores and GPUs per node.
+  The memory per job is now shown as the total and per core or per node, as it was
+  requested (as in jobeff), such as "312.50 GB (allocated, 78.12 GB/node)".
+
 jobeff:
 
 * The "Memory Efficiency" line now says "of ... allocated", such as
   "99.94% of 80.00 GB allocated (10.00 GB/core)".
+
+* "Cores per node" and "GPUs per node" were truncated by integer division if they were
+  unevenly distributed over the nodes, such as 50 cores on 3 nodes.  The average is now
+  printed, such as "16.7 on average (50 in total)".
 
 Date: 07 December 2026
 ----------------------
