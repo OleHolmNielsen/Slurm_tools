@@ -1,0 +1,11 @@
+Date: 19 December 2026
+----------------------
+
+README.md:
+
+* The README.md is now a short introduction with the setup steps in order, the important notes,
+  and a new index of the scripts with the usage of each script.
+  The documentation of the setup has moved unchanged to separate pages, one per step:
+  installation.md (prerequisites, copying and configuring the scripts),
+  testing.md (testing power_statistics and power_ipmi) and
+  configuration.md (node features, log files and the slurm.conf parameters).
