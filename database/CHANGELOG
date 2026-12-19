@@ -5,3 +5,20 @@ mysqlbackup:
 
 * The links to SchedMD tickets now use the new address support.schedmd.com
   instead of bugs.schedmd.com (which redirects there).
+
+* Bug fix: The database dump was never compressed, because the test of the compression
+  command used the integer comparison -ne, which always failed.  The dump was written
+  uncompressed to a file named .bz2 or .gz.  Existing dump files from mysqlbackup may
+  therefore be plain SQL files despite their names.
+
+* Bug fix: Running without -v printed "test: -gt: unary operator expected",
+  because the variable verbose was not initialized.
+
+README.md:
+
+* The script names are now links, and the usage, configuration, dump files and a crontab
+  example of mysqlbackup are documented.
+
+* New section "Security recommendation": keep the database password in a root-only
+  option file /root/.my.cnf instead of on the mysqldump command line, where it is
+  visible with ps.

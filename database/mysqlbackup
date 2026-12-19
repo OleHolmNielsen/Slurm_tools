@@ -18,6 +18,7 @@ BACKUPFILE=/var/log/mariadb/mysqldump_slurm_acct_db
 MYSQLDUMPARGS="--single-transaction -B slurm_acct_db"
 
 # Parse command options
+verbose=0
 while getopts "vh" options; do
         case $options in
                 v )     verbose=1
@@ -58,7 +59,7 @@ then
 	mv $BACKUPFILE $BACKUPFILE.BAK
 fi
 
-if test "$ZIP" -ne "NONE"
+if test "$ZIP" != "NONE"
 then
 	# Database dump with compressed output
 	/usr/bin/mysqldump --host=$HOST --user=$USER --password=$PWD $MYSQLDUMPARGS | $ZIP > $BACKUPFILE
