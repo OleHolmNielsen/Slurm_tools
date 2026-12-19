@@ -1,3 +1,13 @@
+Date: 19 December 2026
+----------------------
+
+showarrays:
+
+* New script which lists the job arrays in the queue (not the jobs which are not array jobs),
+  one line per array with the number of its jobs running, pending and in other states.
+  With -l the array jobs are listed as by squeue.  Other options such as "-u user"
+  or "-p partition" are given to squeue.
+
 Date: 18 December 2026
 ----------------------
 

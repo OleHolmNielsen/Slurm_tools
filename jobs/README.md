@@ -15,6 +15,17 @@ Some convenient scripts for managing Slurm jobs:
 
 * [showjobreasons](showjobreasons) Show list of non-resource reasons for pending jobs, such as AssocGrpCpuLimit and AssocGrpNodeLimit
 
+* [showarrays](showarrays) List the job arrays in the queue (not the jobs which are not array jobs), one line per array
+  with the number of its jobs running, pending and in other states: ```showarrays [-h | -l] [squeue-options]```.
+  With ``-l`` the array jobs are listed as by ``squeue``. Other options such as ``-u user`` or ``-p partition`` are given to ``squeue``.
+  Example:
+  ```
+  ArrayJobID  User   Account   Partition  Running  Pending  Other   Total  JobName
+  11490012    user1  account1  xeon40el9       38      335      0     373  relabel
+  11499228    user2  account1  xeon40el9       50        6      0      56  ir_data
+  Total                                        88      341      0     429  2 job arrays
+  ```
+
 * [jobqos](jobqos) Set Quality of Service (QOS) of jobs, or list jobs with the given QOS.
 
 * [jobnice](jobnice) Add nice level to jobs, or list jobs with non-zero nice level.

@@ -1,0 +1,86 @@
+#!/bin/bash
+
+# List the job arrays in the Slurm queue (not the jobs which are not array jobs), one line per array
+# with the number of its jobs running, pending and in other states. With -l the array jobs are listed.
+# Any other command options such as "-u user" or "-p partition" are added to the squeue command.
+# This script uses Bash, awk and the Slurm "squeue" tool.
+#
+# Author: Ole Holm Nielsen <Ole.H.Nielsen@fysik.dtu.dk>
+# Homepage: https://github.com/OleHolmNielsen/Slurm_tools/tree/master/jobs
+
+function usage() {
+	echo "Usage: showarrays [-h | -l] [squeue-options]"
+	echo "       List the job arrays in the Slurm queue, one line per array with the number of its jobs"
+	echo "       running, pending and in other states (such as COMPLETING or SUSPENDED)."
+	echo "       Options:"
+	echo "       -h    Help menu"
+	echo "       -l    List the array jobs in the queue (pending jobs as compressed ranges such as 1234_[5-30])"
+	echo "       Any other options such as \"-u user\", \"-A account\" or \"-p partition\" are given to squeue."
+	exit 1
+}
+
+list=0
+squeue_options=()
+for arg in "$@"
+do
+	case $arg in
+		-h|--help) usage ;;
+		-l) list=1 ;;
+		*) squeue_options+=("$arg") ;;
+	esac
+done
+
+# Array jobs have an ArrayTaskID (%K), while jobs which are not array jobs have N/A.
+if [ $list -eq 1 ]
+then
+	squeue "${squeue_options[@]}" -o '%.18i %.9P %.10u %.10a %.8T %.10M %.6D %R|%K' |
+		awk -F'|' 'NR == 1 { print $1; next } $NF != "N/A" { sub(/\|[^|]*$/, ""); print }'
+	exit ${PIPESTATUS[0]}
+fi
+
+# With -r every pending array job is listed on its own line, so that the jobs can be counted.
+# JobName is the last field, so that a "|" in it cannot shift other fields.
+squeue_data=$(squeue "${squeue_options[@]}" -h -r -o '%F|%K|%u|%a|%P|%T|%j')
+status=$?
+[ $status -ne 0 ] && exit $status
+
+awk -F'|' '
+	NF < 7 || $2 == "N/A" { next }	# Not an array job (or an empty line after a squeue error)
+	{
+		id = $1
+		if (!(id in user)) { ids[++n] = id; user[id] = $3; account[id] = $4; parts[id] = "" }
+		# Running jobs have the partition they run in, pending jobs the list they were submitted to.
+		np = split($5, p, ",")
+		for (i = 1; i <= np; i++)
+			if (index("," parts[id] ",", "," p[i] ",") == 0) parts[id] = parts[id] (parts[id] ? "," : "") p[i]
+		name[id] = $7; for (i = 8; i <= NF; i++) name[id] = name[id] "|" $i
+		total[id]++
+		if ($6 == "RUNNING") running[id]++
+		else if ($6 == "PENDING") pending[id]++
+		else other[id]++
+	}
+	END {
+		if (n == 0) { print "No job arrays in the queue"; exit }
+		# Sort the arrays by the array job ID (insertion sort, as POSIX awk has no sort function).
+		for (i = 2; i <= n; i++) {
+			v = ids[i]
+			for (j = i - 1; j >= 1 && ids[j] + 0 > v + 0; j--) ids[j + 1] = ids[j]
+			ids[j + 1] = v
+		}
+		w_id = length("ArrayJobID"); w_user = length("User"); w_acct = length("Account"); w_part = length("Partition")
+		for (i = 1; i <= n; i++) {
+			id = ids[i]
+			if (length(id) > w_id) w_id = length(id)
+			if (length(user[id]) > w_user) w_user = length(user[id])
+			if (length(account[id]) > w_acct) w_acct = length(account[id])
+			if (length(parts[id]) > w_part) w_part = length(parts[id])
+		}
+		fmt = "%-" w_id "s  %-" w_user "s  %-" w_acct "s  %-" w_part "s  %7s  %7s  %5s  %6s  %s\n"
+		printf fmt, "ArrayJobID", "User", "Account", "Partition", "Running", "Pending", "Other", "Total", "JobName"
+		for (i = 1; i <= n; i++) {
+			id = ids[i]
+			printf fmt, id, user[id], account[id], parts[id], running[id] + 0, pending[id] + 0, other[id] + 0, total[id], name[id]
+			sum_r += running[id]; sum_p += pending[id]; sum_o += other[id]; sum_t += total[id]
+		}
+		printf fmt, "Total", "", "", "", sum_r + 0, sum_p + 0, sum_o + 0, sum_t, n " job arrays"
+	}' <<< "$squeue_data"
