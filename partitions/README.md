@@ -34,7 +34,7 @@ Usage: showpartitions [-p partition-list] [-g] [-N] [-m] [-a|-P] [-f] [-h] [-n]
 ```
 
 <details>
-<summary>The options of showpartitions (click to open)</summary>
+<summary>The options of showpartitions, and the flags shown in the Partition column (click to open)</summary>
 
 ```
 where:
@@ -60,9 +60,7 @@ where:
 
 ### Example output
 
-
 ![showpartitions example](showpartitions-example.png)
-
 
 The ```Idle``` cores and nodes are those with a Slurm status of *Idle*,
 and these are colored in ```Green``` if ```Cores_pending:Resorc``` is zero.
@@ -74,14 +72,6 @@ whereas ```Other``` are pending for other reasons.
 Cores are colored in ```Red``` if ```Cores_pending:Resorc``` is greater than zero.
 
 Notice: Colored fields in the above output may possibly be a bit misleading in certain cases where some partitions are overlapping.
-
-Some Slurm flags shown in the ```Partition``` columns are:
-
-1. A \* after the partition ```name``` identifies the default Slurm partition.
-2. A @ after the partition ```state``` means that some nodes are pending a reboot.
-3. A $ after the partition ```state``` means that some nodes are in maintenance mode.
-4. An R after the partition ```name``` identifies a root-only Slurm partition.
-5. An H after the partition ```name``` identifies a hidden Slurm partition.
 
 ### History
 

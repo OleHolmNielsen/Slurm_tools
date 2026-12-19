@@ -7,3 +7,6 @@ README.md:
 
 * The sections Usage, Example output and History are now sub-sections of each tool,
   and the long list of options of showpartitions is in a box which opens with a click.
+
+* Removed the list of the flags shown in the Partition column after the example output,
+  which repeated the notes about the columns in the help text of showpartitions.
