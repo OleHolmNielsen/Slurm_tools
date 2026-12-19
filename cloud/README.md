@@ -1,6 +1,13 @@
 Slurm cloud node scripts
 ------------------------
 
+**Note:** These scripts have been superseded by the [power_save](../power_save/) scripts,
+which handle cloud nodes as well as on-premises nodes.
+Use ``noderesume``/``nodesuspend`` with the node feature ``power_azure``
+(the [power_azure](../power_save/power_azure) script is the newer version of ``azure_nodes``),
+see [Power management types](../power_save/README.md#power-management-types-node-features).
+The [IPsec VPN tunnel](#ipsec-vpn-tunnel) examples below are still relevant.
+
 Slurm configurations related to cloud nodes are described in these pages:
 
 * https://slurm.schedmd.com/elastic_computing.html
@@ -86,4 +93,6 @@ ToDo
 ----
 
 * ```cloudresume``` and ```cloudsuspend``` should use ```sinfo``` to detect 
-  various cloud providers and call a special script for each type of cloud.
+  various cloud providers and call a special script for each type of cloud.   
+  **Done** in the [power_save](../power_save/) scripts ``noderesume`` and ``nodesuspend``,
+  which call a helper script for each node feature such as ``power_azure``.

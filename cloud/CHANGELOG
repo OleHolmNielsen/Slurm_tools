@@ -5,3 +5,7 @@ README.md:
 
 * The links to SchedMD tickets now use the new address support.schedmd.com
   instead of bugs.schedmd.com (which redirects there).
+
+* A note at the top says that these scripts have been superseded by the power_save scripts:
+  noderesume/nodesuspend with the node feature power_azure (power_azure is the newer version
+  of azure_nodes).  The ToDo item is marked as done in the power_save scripts.
