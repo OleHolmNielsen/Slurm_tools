@@ -25,7 +25,7 @@ MY_AWK=$prefix/gawk
 function usage()
 {
 	cat <<EOF
-Usage: slurmibtopology.sh [-c]
+Usage: slurmibtopology.sh [-c] [-V] [-h]
 where:
 	-c: comments in the output will be filtered
 	-V: Version information
@@ -51,35 +51,37 @@ done
 # Test for extraneous command line arguments
 if test $# -gt $(($OPTIND-1))
 then
-	echo "ERROR: Too many command line arguments: $*"
-	usage
+	echo "ERROR: Too many command line arguments: $*" >&2
+	usage >&2
 	exit 1
 fi
 
 if test ! -x $IBNETDISCOVER -o ! -x $IBSTAT
 then
-	echo "Error: Command $IBNETDISCOVER not found"
-	echo "Please install the RPM package infiniband-diags"
+	echo "Error: Command $IBNETDISCOVER not found" >&2
+	echo "Please install the RPM package infiniband-diags" >&2
 	exit -1
 fi
 
 if test ! -x $MY_SCONTROL
 then
-	echo "Notice: Command $MY_SCONTROL not found (for sorting hostlists)"
+	echo "Notice: Command $MY_SCONTROL not found (for sorting hostlists)" >&2
 	export MY_SCONTROL=""
 fi
 
-echo "Verify the Infiniband interface:"
+# The messages before the topology.conf lines are printed on stderr,
+# so that stdout can be redirected to a topology.conf file.
+echo "Verify the Infiniband interface:" >&2
 
-if $IBSTAT -l 
+if $IBSTAT -l >&2
 then
-	echo "Infiniband interface OK"
+	echo "Infiniband interface OK" >&2
 else
-	echo "Infiniband interface NOT OK"
+	echo "Infiniband interface NOT OK" >&2
 	exit -1
 fi
 
-cat <<EOF
+cat >&2 <<EOF
 
 Generate the Slurm topology.conf file for Infiniband switches.
 

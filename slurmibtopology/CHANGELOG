@@ -1,0 +1,16 @@
+Date: 19 December 2026
+----------------------
+
+slurmibtopology.sh:
+
+* The check of the Infiniband interface and the other messages before the topology.conf lines
+  are now printed on stderr, so that stdout is a valid topology.conf file which can be saved
+  directly, for example: slurmibtopology.sh > topology.conf.new
+  Error messages are also printed on stderr.
+
+* The usage line now shows all the options: [-c] [-V] [-h].
+
+README.md:
+
+* New section "Generating topology.conf" about saving, reviewing, installing and checking
+  the file (with checktopology from the nodes folder), with an example output.
