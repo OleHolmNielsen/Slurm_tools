@@ -1,0 +1,8 @@
+Date: 19 December 2026
+----------------------
+
+README.md:
+
+* The usage line shows the command name slurmreportmonth instead of $0, and the script name is a link.
+
+* Document where the report file is written, and how to set the E-mail recipients (SUBSCRIBERS) for -m.

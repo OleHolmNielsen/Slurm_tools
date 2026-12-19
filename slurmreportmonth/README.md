@@ -1,7 +1,7 @@
 Slurm monthly accounting report tool
 ------------------------------------
 
-Generate monthly accounting statistics from Slurm using the ```sreport``` command.
+The [slurmreportmonth](slurmreportmonth) script generates monthly accounting statistics from Slurm using the ```sreport``` command.
 The script calculates last month's dates by default.
 
 Specific accounts and start/end dates may be specified.
@@ -11,7 +11,7 @@ Usage
 -----
 
 ```
-Usage: $0 [-m|-c|-y|-Y|-w] [-a accountlist] [-s startdate -e enddate] [-r report-directory]
+Usage: slurmreportmonth [-m|-c|-y|-Y|-w] [-a accountlist] [-s startdate -e enddate] [-r report-directory]
 where:
         -m: Send report by E-mail to $SUBSCRIBERS
         -a: Select an account (or list of accounts)
@@ -25,4 +25,12 @@ where:
 
 Date format: MMDD (Month-Day)
 
+The report is written to the file ``/tmp/Slurm_report.<period>``,
+or ``/tmp/Slurm_report_<account>.<period>`` when an account is selected with ``-a``.
+The option ``-r`` copies the report to another directory as well.
 
+The option ``-m`` sends the report by E-mail to ``$SUBSCRIBERS`` (default: ``root@localhost``).
+Set the recipients in the script, or as an environment variable, for example:
+```
+SUBSCRIBERS=admin@example.org slurmreportmonth -m
+```
