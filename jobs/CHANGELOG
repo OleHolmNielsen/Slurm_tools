@@ -8,6 +8,8 @@ showarrays:
   With -l the array jobs are listed as by squeue.  Other options such as "-u user"
   or "-p partition" are given to squeue.
 
+* Option -s sorts the job arrays by the number of pending jobs, the most first.
+
 Date: 18 December 2026
 ----------------------
 

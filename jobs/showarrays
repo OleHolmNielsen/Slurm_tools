@@ -9,23 +9,26 @@
 # Homepage: https://github.com/OleHolmNielsen/Slurm_tools/tree/master/jobs
 
 function usage() {
-	echo "Usage: showarrays [-h | -l] [squeue-options]"
+	echo "Usage: showarrays [-h | -l | -s] [squeue-options]"
 	echo "       List the job arrays in the Slurm queue, one line per array with the number of its jobs"
 	echo "       running, pending and in other states (such as COMPLETING or SUSPENDED)."
 	echo "       Options:"
 	echo "       -h    Help menu"
 	echo "       -l    List the array jobs in the queue (pending jobs as compressed ranges such as 1234_[5-30])"
+	echo "       -s    Sort the job arrays by the number of pending jobs, the most first (default: by ArrayJobID)"
 	echo "       Any other options such as \"-u user\", \"-A account\" or \"-p partition\" are given to squeue."
 	exit 1
 }
 
 list=0
+sort_pending=0
 squeue_options=()
 for arg in "$@"
 do
 	case $arg in
 		-h|--help) usage ;;
 		-l) list=1 ;;
+		-s) sort_pending=1 ;;
 		*) squeue_options+=("$arg") ;;
 	esac
 done
@@ -44,7 +47,12 @@ squeue_data=$(squeue "${squeue_options[@]}" -h -r -o '%F|%K|%u|%a|%P|%T|%j')
 status=$?
 [ $status -ne 0 ] && exit $status
 
-awk -F'|' '
+awk -F'|' -v sort_pending=$sort_pending '
+	# Is array job A listed before B: by the number of pending jobs (with -s), most first, else by ArrayJobID
+	function before(a, b) {
+		if (sort_pending && pending[a] + 0 != pending[b] + 0) return pending[a] + 0 > pending[b] + 0
+		return a + 0 < b + 0
+	}
 	NF < 7 || $2 == "N/A" { next }	# Not an array job (or an empty line after a squeue error)
 	{
 		id = $1
@@ -61,10 +69,10 @@ awk -F'|' '
 	}
 	END {
 		if (n == 0) { print "No job arrays in the queue"; exit }
-		# Sort the arrays by the array job ID (insertion sort, as POSIX awk has no sort function).
+		# Sort the arrays (insertion sort, as POSIX awk has no sort function).
 		for (i = 2; i <= n; i++) {
 			v = ids[i]
-			for (j = i - 1; j >= 1 && ids[j] + 0 > v + 0; j--) ids[j + 1] = ids[j]
+			for (j = i - 1; j >= 1 && before(v, ids[j]); j--) ids[j + 1] = ids[j]
 			ids[j + 1] = v
 		}
 		w_id = length("ArrayJobID"); w_user = length("User"); w_acct = length("Account"); w_part = length("Partition")
