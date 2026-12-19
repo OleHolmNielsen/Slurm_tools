@@ -1,0 +1,22 @@
+Date: 19 December 2026
+----------------------
+
+The CHANGELOG files in each folder describe the changes of the individual tools.
+This file describes the changes of the top-level files.
+
+Makefile:
+
+* Bug fix: "make install_admintools" and "make all" failed, because slurmacct/jobstats
+  does not exist.  It is now slurmacct/jobacctstats.
+
+* Install the user tools showarrays, jobeff and jobarrayeff, and the administrator tool jobmail.
+
+README.md:
+
+* The tool list starts each line with the tool name, and includes the database, SSH and cloud folders.
+
+* Updated the link to the Slurm HOWTO guide, which is based on EL8 and EL9.
+
+* The GitHub download button is now called "Code".
+
+* New section "Installation" about the Makefile targets.
