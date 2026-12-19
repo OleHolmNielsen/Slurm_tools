@@ -12,6 +12,9 @@ showarrays:
 
 * Option -u lists only your own job arrays, and "-u user" those of that user (as in squeue).
 
+* Option -a lists only the job arrays of your default account, and "-a account" those of
+  that account (as squeue -A).  The squeue option -a is still available as --all.
+
 Date: 18 December 2026
 ----------------------
 

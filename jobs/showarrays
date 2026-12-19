@@ -9,7 +9,7 @@
 # Homepage: https://github.com/OleHolmNielsen/Slurm_tools/tree/master/jobs
 
 function usage() {
-	echo "Usage: showarrays [-h | -l | -s | -u [user]] [squeue-options]"
+	echo "Usage: showarrays [-h | -l | -s | -u [user] | -a [account]] [squeue-options]"
 	echo "       List the job arrays in the Slurm queue, one line per array with the number of its jobs"
 	echo "       running, pending and in other states (such as COMPLETING or SUSPENDED)."
 	echo "       Options:"
@@ -17,7 +17,9 @@ function usage() {
 	echo "       -l    List the array jobs in the queue (pending jobs as compressed ranges such as 1234_[5-30])"
 	echo "       -s    Sort the job arrays by the number of pending jobs, the most first (default: by ArrayJobID)"
 	echo "       -u    Only your own job arrays. With a user name (-u user or -u user1,user2), those of the user(s)"
-	echo "       Any other options such as \"-A account\" or \"-p partition\" are given to squeue."
+	echo "       -a    Only the job arrays of your default account. With an account (-a account or -a account1,account2),"
+	echo "             those of the account(s)"
+	echo "       Any other options such as \"-p partition\" are given to squeue (use --all for the squeue option -a)."
 	exit 1
 }
 
@@ -36,6 +38,20 @@ do
 			squeue_options+=(-u "$2"); shift
 		    else
 			squeue_options+=(-u "$(id -un)")
+		    fi ;;
+		# -a without an account (as for -u): the default account of the user, from sacctmgr.
+		# (This replaces the squeue option -a, which is still available as --all.)
+		-a) if [[ $# -gt 1 && $2 != -* ]]
+		    then
+			squeue_options+=(-A "$2"); shift
+		    else
+			account=$(sacctmgr -n -P show user "$(id -un)" format=DefaultAccount 2>/dev/null)
+			if [ -z "$account" ]
+			then
+				echo "Error: Your default account was not found with sacctmgr. Please give an account: -a account" >&2
+				exit 1
+			fi
+			squeue_options+=(-A "$account")
 		    fi ;;
 		*) squeue_options+=("$1") ;;
 	esac
