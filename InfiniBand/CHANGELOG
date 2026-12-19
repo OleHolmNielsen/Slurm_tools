@@ -1,0 +1,9 @@
+Date: 19 December 2026
+----------------------
+
+README.md:
+
+* The names waitforib.sh and waitforib.service are now links to the files.
+
+* Document that waitforib.sh waits at most 180 seconds (maxcount) for each stage,
+  and that it logs to syslog, which can be read with "journalctl -u waitforib.service".

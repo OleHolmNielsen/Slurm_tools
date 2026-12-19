@@ -22,10 +22,16 @@ This work is based on scripts by Ward Poelmans <ward.poelmans@vub.be> and Max Ru
 Usage
 -----
 
-The `waitforib.sh` tool waits until at least 1 InfiniBand *link_layer* port is in the `ACTIVE` state.
+The [waitforib.sh](waitforib.sh) tool waits until at least 1 InfiniBand *link_layer* port is in the `ACTIVE` state.
 At that point it will be OK to start jobs run by `slurmd` or mount `NFS network mounts` over InfiniBand.
 
-The `waitforib.service` Systemd service delays the `network-online.target` until InfiniBand is active.
+The [waitforib.service](waitforib.service) Systemd service delays the `network-online.target` until InfiniBand is active.
+
+The script waits at most 180 seconds (the `maxcount` variable) for each stage,
+and logs its progress to syslog. When it runs from the Systemd service, check the log with:
+```
+journalctl -u waitforib.service
+```
 
 Installation
 --------------
