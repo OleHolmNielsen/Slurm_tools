@@ -1,0 +1,7 @@
+Date: 19 December 2026
+----------------------
+
+README.md:
+
+* The links to SchedMD tickets now use the new address support.schedmd.com
+  instead of bugs.schedmd.com (which redirects there).

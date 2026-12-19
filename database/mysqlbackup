@@ -13,7 +13,7 @@ PWD='set-the-database-password'
 mkdir -pv /var/log/mariadb
 BACKUPFILE=/var/log/mariadb/mysqldump_slurm_acct_db
 
-# mysqldump options recommended by SchedMD in https://bugs.schedmd.com/show_bug.cgi?id=10295
+# mysqldump options recommended by SchedMD in https://support.schedmd.com/show_bug.cgi?id=10295
 # Do not change unless you know what you are doing!
 MYSQLDUMPARGS="--single-transaction -B slurm_acct_db"
 

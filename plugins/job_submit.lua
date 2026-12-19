@@ -23,7 +23,7 @@ NOTES:
 
 ERROR NUMBERS:
 Error numbers are defined in the source file /usr/include/slurm/slurm_errno.h
-Prior to Slurm 23.02 we have to define error symbols manually, see https://bugs.schedmd.com/show_bug.cgi?id=14500
+Prior to Slurm 23.02 we have to define error symbols manually, see https://support.schedmd.com/show_bug.cgi?id=14500
 Only a few selected symbols ESLURM_* were exposed to the Lua script, but from Slurm 23.02 all the error codes are exposed.
 --]]
 
@@ -315,8 +315,8 @@ end
 
 -- Sanity check of number of tasks (default num_tasks=slurm.NO_VAL)
 local function check_num_tasks (job_desc, part_list, submit_uid, log_prefix)
-	-- NOTE: From Slurm 23.02 job_desc.num_tasks may be undefined, see https://bugs.schedmd.com/show_bug.cgi?id=17564
-	-- In https://bugs.schedmd.com/show_bug.cgi?id=17564#c6 --ntasks-per-gpu currently causes num_tasks to be set (might change in the future)
+	-- NOTE: From Slurm 23.02 job_desc.num_tasks may be undefined, see https://support.schedmd.com/show_bug.cgi?id=17564
+	-- In https://support.schedmd.com/show_bug.cgi?id=17564#c6 --ntasks-per-gpu currently causes num_tasks to be set (might change in the future)
 	local sbatch_msg="Please read the sbatch manual page about setting tasks with -n/--tasks or --ntasks-per-node or --ntasks-per-gpu"
 	if job_desc.num_tasks == slurm.NO_VAL then
 		-- Workaround for Slurm 23.02 where job_desc.num_tasks is undefined at job submission time
@@ -664,7 +664,7 @@ function slurm_job_modify(job_desc, job_ptr, part_list, modify_uid)
 
 	local check = slurm.SUCCESS
 	-- Warning: Calling log_user() from slurm_job_modify() fails when using Slurm < 23.02
-	-- See https://bugs.schedmd.com/show_bug.cgi?id=14539
+	-- See https://support.schedmd.com/show_bug.cgi?id=14539
 	for i, func in ipairs(functionlist1) do
 		check = func(job_desc, part_list, modify_uid, log_prefix)
 		if check ~= slurm.SUCCESS then

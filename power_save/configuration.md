@@ -39,7 +39,7 @@ ls -la /var/log/slurm
 
 ## slurm.conf configuration
 
-Configure ```slurm.conf``` with appropriate resume and suspend parameters:
+Configure ```slurm.conf``` with appropriate resume and suspend parameters ([ResumeProgram](https://slurm.schedmd.com/slurm.conf.html#OPT_ResumeProgram), [ResumeRate](https://slurm.schedmd.com/slurm.conf.html#OPT_ResumeRate), [ResumeFailProgram](https://slurm.schedmd.com/slurm.conf.html#OPT_ResumeFailProgram) and [SuspendProgram](https://slurm.schedmd.com/slurm.conf.html#OPT_SuspendProgram)):
 ```
 ResumeProgram=/usr/local/bin/noderesume
 ResumeRate=60
@@ -60,7 +60,7 @@ DebugFlags=Power
 TreeWidth=65536		# Configure TreeWidth only when cloud nodes are used
 ```
 
-In [bug 14270](https://bugs.schedmd.com/show_bug.cgi?id=14270) (resolved in 23.02)
+In [ticket 14270](https://support.schedmd.com/show_bug.cgi?id=14270) (resolved in 23.02)
 there is a workaround for ```slurm.conf``` to make cloud nodes visible to sinfo:
 ```
 PrivateData=cloud
@@ -70,16 +70,16 @@ PrivateData=cloud
 
 **Note** some important points:
 
-* If you set ```SuspendTime``` to anything but INFINITE (or -1), **power saving shutdown of all idle nodes will commence immediately** as soon as you reconfigure Slurm!
+* If you set [SuspendTime](https://slurm.schedmd.com/slurm.conf.html#OPT_SuspendTime) to anything but INFINITE (or -1), **power saving shutdown of all idle nodes will commence immediately** as soon as you reconfigure Slurm!
 
-* It is recommended to omit the global parameter and leave it with the default value ```SuspendTime=INFINITE```.   
-  In stead define it only on any relevant partitions, for example:
+* It is recommended to omit the global parameter and leave it with the default value [```SuspendTime=INFINITE```](https://slurm.schedmd.com/slurm.conf.html#OPT_SuspendTime).   
+  In stead define it only on any relevant partitions ([partition SuspendTime](https://slurm.schedmd.com/slurm.conf.html#OPT_SuspendTime_2)), for example:
 
   ```
   PartitionName=my_partition SuspendTime=3600
   ```
 
-* Nodes that are in multiple partitions which have different ```SuspendTime``` values,
+* Nodes that are in multiple partitions which have different [SuspendTime](https://slurm.schedmd.com/slurm.conf.html#OPT_SuspendTime_2) values,
   the power saving may behave unexpectedly.
 
 * The Slurm control daemon must be restarted to initially enable power saving mode:
@@ -97,11 +97,11 @@ PrivateData=cloud
 * Compute nodes that are drained for maintenance purposes will be suspended and later resumed when needed by jobs.
   This is highly undesirable!   
 
-  This issue has been resolved in Slurm 23.02 by [bug 15184](https://bugs.schedmd.com/show_bug.cgi?id=15184) which introduces a new slurm.conf parameter ``SuspendExcStates``.
+  This issue has been resolved in Slurm 23.02 by [ticket 15184](https://support.schedmd.com/show_bug.cgi?id=15184) which introduces a new slurm.conf parameter [SuspendExcStates](https://slurm.schedmd.com/slurm.conf.html#OPT_SuspendExcStates).
   This permits to configure node states which you want to be excluded from power saving suspension.
-  Valid states for ``SuspendExcStates`` include:
+  Valid states for [SuspendExcStates](https://slurm.schedmd.com/slurm.conf.html#OPT_SuspendExcStates) include:
 
   ```
   CLOUD, DOWN, DRAIN, DYNAMIC_FUTURE, DYNAMIC_NORM, FAIL, INVALID_REG, MAINTENANCE, NOT_RESPONDING, PERFCTRS, PLANNED, RESERVED
   ```
-  We recommend to configure ``SuspendExcStates=DOWN,DRAIN,FAIL``.
+  We recommend to configure [``SuspendExcStates=DOWN,DRAIN,FAIL``](https://slurm.schedmd.com/slurm.conf.html#OPT_SuspendExcStates).

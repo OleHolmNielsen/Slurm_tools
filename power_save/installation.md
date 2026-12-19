@@ -8,7 +8,7 @@ Back to the [Slurm power saving scripts](README.md). Next step: [Testing the scr
 
 1. Slurm's power saving (prior to version 22.05.6) requires Slurm to be built with JSON support as described in the Wiki page
    [Slurm configuration for cloud nodes](https://wiki.fysik.dtu.dk/Niflheim_system/Slurm_cloud_bursting/#slurm-configuration-for-cloud-nodes).
-   This is described in [bug 14925](https://bugs.schedmd.com/show_bug.cgi?id=14925).
+   This is described in [ticket 14925](https://support.schedmd.com/show_bug.cgi?id=14925).
 
 2. In case you want to use the IPMI based tool ```power_ipmi```, 
    you must install the GNU [FreeIPMI](https://www.gnu.org/software/freeipmi/) packages:

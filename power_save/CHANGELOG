@@ -10,6 +10,19 @@ README.md:
   testing.md (testing power_statistics and power_ipmi) and
   configuration.md (node features, log files and the slurm.conf parameters).
 
+* The slurm.conf parameters ResumeProgram, SuspendProgram, ResumeFailProgram, SuspendTime and
+  SuspendExcStates are now links to the slurm.conf manual page throughout the documentation.
+
+* The links to SchedMD bugs are now called "ticket" (such as "ticket 15184"), the current SchedMD term.
+
+* The links to SchedMD tickets now use the new address support.schedmd.com
+  instead of bugs.schedmd.com (which redirects there).
+
+power_noaction:
+
+* The link to a SchedMD ticket in a comment now uses the new address support.schedmd.com
+  instead of bugs.schedmd.com (which redirects there).
+
 power_ipmi:
 
 * The usage line now includes the options -c (power cycle) and -R (reset),

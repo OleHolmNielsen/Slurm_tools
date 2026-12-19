@@ -26,7 +26,7 @@ Slurm includes a [slurm_completion_help](https://github.com/SchedMD/slurm/tree/m
 script which offers completion for user commands like ```squeue``` , ```sbatch``` etc.
 
 This feature is installed by the ```slurm``` package starting from Slurm 24.11,
-see [ticket_20932](https://support.schedmd.com/show_bug.cgi?id=20932).
+see [ticket 20932](https://support.schedmd.com/show_bug.cgi?id=20932).
 The relevant installed file is ```/usr/share/bash-completion/completions/slurm_completion.sh```.
 
 See also our Wiki section [Bash command completion for Slurm](https://wiki.fysik.dtu.dk/Niflheim_system/Slurm_configuration/#bash-command-completion-for-slurm).

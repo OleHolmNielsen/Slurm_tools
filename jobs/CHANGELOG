@@ -1,6 +1,11 @@
 Date: 19 December 2026
 ----------------------
 
+sratelimit:
+
+* The link to a SchedMD ticket in a comment now uses the new address support.schedmd.com
+  instead of bugs.schedmd.com (which redirects there).
+
 README.md:
 
 * The README.md is now a short index of the scripts, grouped by purpose, with the usage of each script.

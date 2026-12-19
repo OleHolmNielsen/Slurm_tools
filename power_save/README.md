@@ -24,7 +24,7 @@ Follow these steps in order:
 2. **[Testing the scripts](testing.md)**: check that ``power_statistics`` and ``power_ipmi`` can reach the node BMCs.
 
 3. **[Slurm configuration](configuration.md)**: the ``power_xxx`` node features, the log files,
-   and the ``slurm.conf`` parameters, with some important points about ``SuspendTime`` and ``SuspendExcStates``.
+   and the ``slurm.conf`` parameters, with some important points about [SuspendTime](https://slurm.schedmd.com/slurm.conf.html#OPT_SuspendTime) and [SuspendExcStates](https://slurm.schedmd.com/slurm.conf.html#OPT_SuspendExcStates).
 
 Important notes
 ---------------
@@ -38,7 +38,7 @@ Important notes
 2. **Important:** The Slurm power down/up functions ONLY apply to *idle* nodes which 
    are controlled by the Slurm power saving logic.
    Nodes in ```down, drain``` or other states are IGNORED,
-   and such nodes may in stead be handled by manual execution of the ```ResumeProgram``` script 
+   and such nodes may in stead be handled by manual execution of the [ResumeProgram](https://slurm.schedmd.com/slurm.conf.html#OPT_ResumeProgram) script 
 as configured in ```slurm.conf```:
    ```
    ResumeProgram=/usr/local/bin/noderesume
@@ -53,17 +53,17 @@ The scripts
 
 ### Called by slurmctld
 
-* [noderesume](noderesume) The ``ResumeProgram``: resume (power up) the nodes, using the helper script of each node's ``power_xxx`` feature.
+* [noderesume](noderesume) The [ResumeProgram](https://slurm.schedmd.com/slurm.conf.html#OPT_ResumeProgram): resume (power up) the nodes, using the helper script of each node's ``power_xxx`` feature.
   ```
   noderesume <NodeList>
   ```
 
-* [nodesuspend](nodesuspend) The ``SuspendProgram``: suspend (power down) the nodes, using the helper script of each node's ``power_xxx`` feature.
+* [nodesuspend](nodesuspend) The [SuspendProgram](https://slurm.schedmd.com/slurm.conf.html#OPT_SuspendProgram): suspend (power down) the nodes, using the helper script of each node's ``power_xxx`` feature.
   ```
   nodesuspend <NodeList>
   ```
 
-* [nodefailresume](nodefailresume) The ``ResumeFailProgram``: log the nodes which failed to resume and notify the sysadmin by E-mail.
+* [nodefailresume](nodefailresume) The [ResumeFailProgram](https://slurm.schedmd.com/slurm.conf.html#OPT_ResumeFailProgram): log the nodes which failed to resume and notify the sysadmin by E-mail.
 
 ### Helper scripts for each power_xxx node feature
 

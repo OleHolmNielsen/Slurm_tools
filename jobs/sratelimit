@@ -47,7 +47,7 @@ then
 	if (NR == 1) timestamp0 = $1
 	u = $8
 	uid[u] = $8
-	# The client IP-address is added in 23.11, see https://bugs.schedmd.com/show_bug.cgi?id=17988
+	# The client IP-address is added in 23.11, see https://support.schedmd.com/show_bug.cgi?id=17988
 	ipaddr[u] = $12
 	line[u] = $0
 	nlines[u]++

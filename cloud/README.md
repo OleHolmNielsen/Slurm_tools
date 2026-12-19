@@ -69,7 +69,7 @@ DebugFlags=Power
 TreeWidth=65536
 ```
 
-In https://bugs.schedmd.com/show_bug.cgi?id=14270 there is a workaround for ```slurm.conf``` to make cloud nodes visible to sinfo:
+In https://support.schedmd.com/show_bug.cgi?id=14270 there is a workaround for ```slurm.conf``` to make cloud nodes visible to sinfo:
 ```
 PrivateData=cloud
 ```

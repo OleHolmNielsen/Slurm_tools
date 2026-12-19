@@ -1,0 +1,9 @@
+Date: 19 December 2026
+----------------------
+
+README.md and job_submit.lua:
+
+* In README.md the links to SchedMD bugs are now called "ticket" (such as "ticket 14500"), the current SchedMD term.
+
+* The links to SchedMD tickets now use the new address support.schedmd.com
+  instead of bugs.schedmd.com (which redirects there).
