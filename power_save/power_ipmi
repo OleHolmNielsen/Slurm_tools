@@ -33,7 +33,7 @@ slurmuser="`scontrol show config | grep SlurmUser | awk '{split($3,a,"("); print
 function usage()
 {
 cat <<EOF
-Usage: $0 [-r|-s|-f|-q|-h] nodelist
+Usage: $0 [-r|-s|-f|-c|-R|-q|-h] nodelist
 where the action is:
 	-r: Resume (start) nodes in nodelist
 	-s: Suspend (stop) nodes in nodelist

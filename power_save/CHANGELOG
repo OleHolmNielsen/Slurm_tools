@@ -9,3 +9,8 @@ README.md:
   installation.md (prerequisites, copying and configuring the scripts),
   testing.md (testing power_statistics and power_ipmi) and
   configuration.md (node features, log files and the slurm.conf parameters).
+
+power_ipmi:
+
+* The usage line now includes the options -c (power cycle) and -R (reset),
+  which were already accepted and listed in the help text.
