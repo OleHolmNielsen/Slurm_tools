@@ -7,3 +7,14 @@ README.md and job_submit.lua:
 
 * The links to SchedMD tickets now use the new address support.schedmd.com
   instead of bugs.schedmd.com (which redirects there).
+
+* The README.md is now a short introduction with an index of the files.  The documentation has moved
+  to separate pages: job_submit.md (configuration, checks, logging, error numbers) and
+  test_job_submit.md (testing the plugin).
+
+* The description of the GPU memory policy was out of date: GPU jobs may now request memory,
+  except that in small_mem_partition (sm3090el9) --mem is limited to max_mem_per_gpu (40 GB) per GPU.
+  Changing the memory of a GPU job with "scontrol update" is still rejected.
+
+* The documentation of test_job_submit.sh now includes the option -f and the variables
+  P_SMALLMEM, P_SMALLMEM_BIG and MAX_MEM_PER_GPU.
