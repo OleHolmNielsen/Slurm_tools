@@ -9,28 +9,37 @@
 # Homepage: https://github.com/OleHolmNielsen/Slurm_tools/tree/master/jobs
 
 function usage() {
-	echo "Usage: showarrays [-h | -l | -s] [squeue-options]"
+	echo "Usage: showarrays [-h | -l | -s | -u [user]] [squeue-options]"
 	echo "       List the job arrays in the Slurm queue, one line per array with the number of its jobs"
 	echo "       running, pending and in other states (such as COMPLETING or SUSPENDED)."
 	echo "       Options:"
 	echo "       -h    Help menu"
 	echo "       -l    List the array jobs in the queue (pending jobs as compressed ranges such as 1234_[5-30])"
 	echo "       -s    Sort the job arrays by the number of pending jobs, the most first (default: by ArrayJobID)"
-	echo "       Any other options such as \"-u user\", \"-A account\" or \"-p partition\" are given to squeue."
+	echo "       -u    Only your own job arrays. With a user name (-u user or -u user1,user2), those of the user(s)"
+	echo "       Any other options such as \"-A account\" or \"-p partition\" are given to squeue."
 	exit 1
 }
 
 list=0
 sort_pending=0
 squeue_options=()
-for arg in "$@"
+while [ $# -gt 0 ]
 do
-	case $arg in
+	case $1 in
 		-h|--help) usage ;;
 		-l) list=1 ;;
 		-s) sort_pending=1 ;;
-		*) squeue_options+=("$arg") ;;
+		# -u without a user name (the next argument is missing or another option): the own job arrays.
+		-u) if [[ $# -gt 1 && $2 != -* ]]
+		    then
+			squeue_options+=(-u "$2"); shift
+		    else
+			squeue_options+=(-u "$(id -un)")
+		    fi ;;
+		*) squeue_options+=("$1") ;;
 	esac
+	shift
 done
 
 # Array jobs have an ArrayTaskID (%K), while jobs which are not array jobs have N/A.

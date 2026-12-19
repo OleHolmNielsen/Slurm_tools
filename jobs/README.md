@@ -16,8 +16,10 @@ Some convenient scripts for managing Slurm jobs:
 * [showjobreasons](showjobreasons) Show list of non-resource reasons for pending jobs, such as AssocGrpCpuLimit and AssocGrpNodeLimit
 
 * [showarrays](showarrays) List the job arrays in the queue (not the jobs which are not array jobs), one line per array
-  with the number of its jobs running, pending and in other states: ```showarrays [-h | -l | -s] [squeue-options]```.
-  With ``-l`` the array jobs are listed as by ``squeue``, and with ``-s`` the arrays are sorted by the number of pending jobs (the most first). Other options such as ``-u user`` or ``-p partition`` are given to ``squeue``.
+  with the number of its jobs running, pending and in other states: ```showarrays [-h | -l | -s | -u [user]] [squeue-options]```.
+  With ``-l`` the array jobs are listed as by ``squeue``, and with ``-s`` the arrays are sorted by the number of pending jobs (the most first).
+  With ``-u`` only your own job arrays are listed, and with ``-u user`` those of that user.
+  Other options such as ``-A account`` or ``-p partition`` are given to ``squeue``.
   Example:
   ```
   ArrayJobID  User   Account   Partition  Running  Pending  Other   Total  JobName

@@ -10,6 +10,8 @@ showarrays:
 
 * Option -s sorts the job arrays by the number of pending jobs, the most first.
 
+* Option -u lists only your own job arrays, and "-u user" those of that user (as in squeue).
+
 Date: 18 December 2026
 ----------------------
 
