@@ -15,8 +15,8 @@ Slurm node scripts
 
 Some convenient scripts for working with node triggers:
 
-* ```notify_nodes_down```: Trigger script for node down state
-* ```notify_nodes_drained```: Trigger script for node drained state
+* [notify_nodes_down](notify_nodes_down): Trigger script for node down state
+* [notify_nodes_drained](notify_nodes_drained): Trigger script for node drained state
 
 Slurm controller scripts
 ------------------------
@@ -24,10 +24,10 @@ Slurm controller scripts
 Some convenient scripts for working with the Slurm controller ```slurmctld```.
 The following scripts are used to monitor the ```slurmctld``` and the ```slurmdbd``` using the ```strigger``` command:
 
-* ```notify_slurmdbd_down```: Trigger script for primary_slurmdbd_failure
-* ```notify_slurmdbd_resumed```: Trigger script for primary_slurmdbd_resumed
-* ```notify_slurmctld_acct_buffer_full```: Trigger script for slurmctld_acct_buffer_full
-* ```notify_primary_slurmctld_resumed_operation```: Trigger script for primary_slurmctld_resumed_operation
+* [notify_slurmdbd_down](notify_slurmdbd_down): Trigger script for primary_slurmdbd_failure
+* [notify_slurmdbd_resumed](notify_slurmdbd_resumed): Trigger script for primary_slurmdbd_resumed_operation
+* [notify_slurmctld_acct_buffer_full](notify_slurmctld_acct_buffer_full): Trigger script for slurmctld_acct_buffer_full
+* [notify_primary_slurmctld_resumed_operation](notify_primary_slurmctld_resumed_operation): Trigger script for primary_slurmctld_resumed_operation
 
 Slurm database scripts
 ----------------------
@@ -35,8 +35,8 @@ Slurm database scripts
 Some convenient scripts for working with the ```slurmdbd``` database MySQL/MariaDB.
 The following scripts are used to monitor the ```slurmdbd``` database connection using the ```strigger``` command:
 
-* ```notify_primary_database_failure```: Trigger script for primary_database_failure
-* ```notify_primary_database_resumed_operation```: Trigger script for primary_database_resumed_operation
+* [notify_primary_database_failure](notify_primary_database_failure): Trigger script for primary_database_failure
+* [notify_primary_database_resumed_operation](notify_primary_database_resumed_operation): Trigger script for primary_database_resumed_operation
 
 Usage of daemon triggers
 ------------------------
@@ -45,11 +45,11 @@ Copy these scripts to ```/usr/local/bin/```.
 Become the ``slurm`` user and initialize the triggers by:
 ```
 slurm> strigger --set --primary_slurmdbd_failure --program=/usr/local/bin/notify_slurmdbd_down
-slurm> strigger --set --primary_slurmdbd_resumed --program=/usr/local/bin/notify_slurmdbd_resumed
+slurm> strigger --set --primary_slurmdbd_resumed_operation --program=/usr/local/bin/notify_slurmdbd_resumed
 slurm> strigger --set --primary_slurmctld_acct_buffer_full --program=/usr/local/bin/notify_slurmctld_acct_buffer_full
-slurm> strigger --set --primary_slurmctld_resumed_operation --program=/usr/local/bin/primary_slurmctld_resumed_operation
-slurm> strigger --set --primary_slurmdbd_failure --program=/usr/local/bin/notify_primary_database_failure
-slurm> strigger --set --primary_slurmdbd_failure --program=/usr/local/bin/notify_primary_database_resumed_operation
+slurm> strigger --set --primary_slurmctld_resumed_operation --program=/usr/local/bin/notify_primary_slurmctld_resumed_operation
+slurm> strigger --set --primary_database_failure --program=/usr/local/bin/notify_primary_database_failure
+slurm> strigger --set --primary_database_resumed_operation --program=/usr/local/bin/notify_primary_database_resumed_operation
 ```
 
 Usage of node triggers

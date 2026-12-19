@@ -1,0 +1,16 @@
+Date: 19 December 2026
+----------------------
+
+README.md:
+
+* Bug fixes in the strigger commands for the daemon triggers:
+  - The database triggers used the event --primary_slurmdbd_failure, so the database failure
+    trigger was never set.  They now use --primary_database_failure and
+    --primary_database_resumed_operation.
+  - The --primary_slurmctld_resumed_operation trigger ran a non-existent program
+    (the script is notify_primary_slurmctld_resumed_operation).
+  - The abbreviated option --primary_slurmdbd_resumed is now spelled out as
+    --primary_slurmdbd_resumed_operation.
+  Sites which have set up the triggers from the README should check them with "strigger --get".
+
+* The script names in the lists are now links to the scripts.
