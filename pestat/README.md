@@ -5,13 +5,22 @@ Print Slurm nodes status with 1 line per node including job info.
 
 Author: Ole Holm Nielsen <Ole.H.Nielsen \at/ fysik.dtu.dk>
 
+**[Installation and configuration](installation.md)**: copy [pestat](pestat) to a directory in the PATH,
+and adjust the configuration files ``/etc/pestat.conf`` and ``$HOME/.pestat.conf`` (see [pestat.conf](pestat.conf)).
+
 Usage
 -----
 
 ```
 Usage: pestat [-p partition(s)] [-P] [-u username] [-g groupname] [-A accountname] [-a]
-	[-q qoslist] [-s/-t statelist] [-n/-w hostlist] [-j joblist] [-G] [-N]
+	[-q qoslist] [-R reservationlist] [-s/-t statelist] [-n/-w hostlist] [-j joblist] [-G] [-N]
 	[-f | -F | -m free_mem | -M free_mem ] [-1|-2] [-d] [-S] [-E] [-T] [-C|-c] [-V] [-h]
+```
+
+<details>
+<summary>The options of pestat (click to open)</summary>
+
+```
 where:
 	-p partition: Select only partion <partition>
 	-P: Include all partitions, including hidden and unavailable ones
@@ -42,6 +51,8 @@ where:
 	-V: Version information
 ```
 
+</details>
+
 Notice: This version of pestat uses ```squeue -O``` flags to list jobs, and this may not work correctly for Slurm 19.05 and older.
 
 Example output
@@ -56,54 +67,6 @@ and the column heading is then shown as ```JobID(JobArrayID)```.
 In the Partition column a ```*``` marks a node in the default partition,
 and a ```+``` marks a node running jobs from more than one partition.
 
-Installation
-------------
-
-Copy pestat to a directory in the PATH:
-
-```
-wget https://raw.githubusercontent.com/OleHolmNielsen/Slurm_tools/master/pestat/pestat
-chmod 755 pestat
-cp pestat /usr/local/bin
-```
-
-If installing as a normal user, copy to the ~/bin for example:
-
-```
-cp pestat ~/bin
-```
-
-If desired copy pestat.conf:
-
-```
-wget https://raw.githubusercontent.com/OleHolmNielsen/Slurm_tools/master/pestat/pestat.conf
-cp pestat.conf /etc/
-```
-
-Edit pestat.conf according to your needs.
-Users may copy and edit this file as ```$HOME/.pestat.conf```.
-
-Configuration
--------------
-
-pestat finds the Slurm commands (sinfo, squeue, scontrol, sacctmgr) in the PATH.
-If they are installed in a directory which is not in the PATH,
-set this directory in the pestat configuration file, for example:
-
-```
-prefix=/opt/slurm/bin
-```
-
-The global configuration file for pestat: ```/etc/pestat.conf```
-
-Per-user configuration file for pestat: ```$HOME/.pestat.conf```
-
-It is strongly recommended that you do not change the pestat script itself,
-but make changes only in the above mentioned configuration files for pestat
-to suit your needs.
-
-Please write to the author if additional configurations should be made possible.
-
 History
 -------
 
@@ -111,4 +74,3 @@ The pestat tool was inspired by a similar tool for Torque/PBS by David Singleton
 see https://github.com/abarbu/torque/blob/master/contrib/README.pestat
 
 The present author later (in 2007) wrote a pestat bash script for Torque, see https://github.com/OleHolmNielsen/Torque_tools
-
