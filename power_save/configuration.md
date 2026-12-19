@@ -9,7 +9,7 @@ Back to the [Slurm power saving scripts](README.md). Previous step: [Testing the
 The ```nodesuspend``` and ```noderesume``` scripts require the addition of *node features*
 in [slurm.conf](https://slurm.schedmd.com/slurm.conf.html#SECTION_NODE-CONFIGURATION).
 
-We must define some node features ```power_xxx```, for example:
+Each node must have one node feature ``power_<type>`` (see [Power management types](README.md#power-management-types-node-features)), for example:
 
 ```
 NodeName=node[001-100] Feature=xeon2650v4,opa,xeon24,power_ipmi

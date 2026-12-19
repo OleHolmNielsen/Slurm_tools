@@ -6,12 +6,31 @@ using the ```slurm.conf``` resume and suspend programs discussed below.
 The programs can also be called directly from the command line.
 They will call different helper scripts according to the type of power management relevant for different types of nodes.
 
-The power management type for each node set is configured as *node features* in ```slurm.conf```.
+The power management type for each node set is configured as *node features* in ```slurm.conf```,
+see [Power management types](#power-management-types-node-features) below.
 
 In case you want to use the IPMI based tool ```power_ipmi```, please configure all the
 [IPMI](https://en.wikipedia.org/wiki/Intelligent_Platform_Management_Interface) tools discussed below.
 
 General Slurm configurations related to power saving are described in the page https://slurm.schedmd.com/power_save.html.
+
+Power management types (node features)
+--------------------------------------
+
+Each node gets exactly one *node feature* in ``slurm.conf`` that names its power management type ``power_<type>``,
+for example ``Feature=...,power_ipmi``.
+When Slurm calls ``noderesume`` or ``nodesuspend``, these scripts look up the features of the nodes
+and call the helper script with the same name as the feature:
+
+| Node feature | Helper script | Used for |
+|---|---|---|
+| ``power_ipmi`` | [power_ipmi](power_ipmi) | On-premises nodes, powered on/off through their BMC with IPMI |
+| ``power_azure`` | [power_azure](power_azure) | Azure cloud nodes, started or deallocated |
+| ``power_noaction`` | [power_noaction](power_noaction) | Testing: a dummy without any power action, and a template for new types |
+
+Nodes without any of these features are ignored by the scripts.
+To add a new type, such as ``power_redfish``, write a helper script ``power_redfish`` (using ``power_noaction`` as a template),
+and add a matching block to ``noderesume`` and ``nodesuspend``, where each type is handled by its own few lines.
 
 Setting up power saving
 -----------------------
@@ -23,7 +42,7 @@ Follow these steps in order:
 
 2. **[Testing the scripts](testing.md)**: check that ``power_statistics`` and ``power_ipmi`` can reach the node BMCs.
 
-3. **[Slurm configuration](configuration.md)**: the ``power_xxx`` node features, the log files,
+3. **[Slurm configuration](configuration.md)**: the [power_&lt;type&gt;](#power-management-types-node-features) node features, the log files,
    and the ``slurm.conf`` parameters, with some important points about [SuspendTime](https://slurm.schedmd.com/slurm.conf.html#OPT_SuspendTime) and [SuspendExcStates](https://slurm.schedmd.com/slurm.conf.html#OPT_SuspendExcStates).
 
 Important notes
@@ -53,19 +72,19 @@ The scripts
 
 ### Called by slurmctld
 
-* [noderesume](noderesume) The [ResumeProgram](https://slurm.schedmd.com/slurm.conf.html#OPT_ResumeProgram): resume (power up) the nodes, using the helper script of each node's ``power_xxx`` feature.
+* [noderesume](noderesume) The [ResumeProgram](https://slurm.schedmd.com/slurm.conf.html#OPT_ResumeProgram): resume (power up) the nodes, using the helper script of each node's [power_&lt;type&gt;](#power-management-types-node-features) feature.
   ```
   noderesume <NodeList>
   ```
 
-* [nodesuspend](nodesuspend) The [SuspendProgram](https://slurm.schedmd.com/slurm.conf.html#OPT_SuspendProgram): suspend (power down) the nodes, using the helper script of each node's ``power_xxx`` feature.
+* [nodesuspend](nodesuspend) The [SuspendProgram](https://slurm.schedmd.com/slurm.conf.html#OPT_SuspendProgram): suspend (power down) the nodes, using the helper script of each node's [power_&lt;type&gt;](#power-management-types-node-features) feature.
   ```
   nodesuspend <NodeList>
   ```
 
 * [nodefailresume](nodefailresume) The [ResumeFailProgram](https://slurm.schedmd.com/slurm.conf.html#OPT_ResumeFailProgram): log the nodes which failed to resume and notify the sysadmin by E-mail.
 
-### Helper scripts for each power_xxx node feature
+### Helper scripts for each power management type
 
 * [power_ipmi](power_ipmi) Resume, suspend, power off, power cycle, reset or query nodes with IPMI (FreeIPMI tools).
   ```

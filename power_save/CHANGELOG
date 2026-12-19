@@ -10,6 +10,10 @@ README.md:
   testing.md (testing power_statistics and power_ipmi) and
   configuration.md (node features, log files and the slurm.conf parameters).
 
+* New section "Power management types (node features)" which explains the node features
+  power_<type> (power_ipmi, power_azure and power_noaction), which select the helper script of each node,
+  and how to add a new type.  The mysterious "power_xxx" is now written as power_<type> with a link to this section.
+
 * The slurm.conf parameters ResumeProgram, SuspendProgram, ResumeFailProgram, SuspendTime and
   SuspendExcStates are now links to the slurm.conf manual page throughout the documentation.
 
