@@ -5,6 +5,18 @@ Tools for displaying Slurm partition information.
 
 Author: Ole Holm Nielsen <Ole.H.Nielsen \at/ fysik.dtu.dk>
 
+* [showpartitions](showpartitions) Print a Slurm cluster partition status overview with 1 line per partition,
+  with color coding of under- or over-utilized partitions. **[Documentation](#the-showpartitions-tool)**
+  ```
+  showpartitions [-p partition-list] [-g] [-N] [-m] [-a|-P] [-f] [-h] [-n]
+  ```
+
+* [showhidden](showhidden) Print a Slurm cluster partition status for hidden and root-only partitions.
+  **[Documentation](#the-showhidden-tool)**
+  ```
+  showhidden [sinfo-options]
+  ```
+
 The "showpartitions" tool
 -------------------------
 
@@ -15,11 +27,16 @@ This is really useful for users who want to find out which partitions are lightl
 so that they can easily select a partition which will run their jobs sooner.
 System administrators can get a quick overview of the system load.
 
-Usage
------
+### Usage
 
 ```
 Usage: showpartitions [-p partition-list] [-g] [-N] [-m] [-a|-P] [-f] [-h] [-n]
+```
+
+<details>
+<summary>The options of showpartitions (click to open)</summary>
+
+```
 where:
 	-p partition-list: Print only jobs in partition(s) <partition-list>
 	-g: Print also GRES information.
@@ -39,7 +56,10 @@ where:
 	5. An H after the partition name identifies a hidden Slurm partition.
 ```
 
-Example output:
+</details>
+
+### Example output
+
 
 ![showpartitions example](showpartitions-example.png)
 
@@ -63,8 +83,7 @@ Some Slurm flags shown in the ```Partition``` columns are:
 4. An R after the partition ```name``` identifies a root-only Slurm partition.
 5. An H after the partition ```name``` identifies a hidden Slurm partition.
 
-History
--------
+### History
 
 The ```showpartitions``` tool was inspired by the excellent tool ```spart```, see https://github.com/mercanca/spart,
 and has more or less the same functionality.
@@ -75,8 +94,7 @@ The "showhidden" tool
 Print a Slurm cluster partition status for hidden and root-only partitions.
 This information is not easily accessible using the ```sinfo``` command.
 
-Usage
------
+### Usage
 
 ```
 Usage: showhidden [sinfo-options]

@@ -1,0 +1,9 @@
+Date: 19 December 2026
+----------------------
+
+README.md:
+
+* An index of the tools showpartitions and showhidden at the top, with the usage of each tool.
+
+* The sections Usage, Example output and History are now sub-sections of each tool,
+  and the long list of options of showpartitions is in a box which opens with a click.
