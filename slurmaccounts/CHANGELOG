@@ -13,3 +13,4 @@ README.md:
 * The link to the presentation slides (PDF) was written as an image and is now a normal link.
 
 * The usage of each tool in the index is now shown in a separate box instead of in the text.
+  Tools which take no arguments (slurmaccounts, slurmaccounts2conf and slurmusersettings2conf) have no box.

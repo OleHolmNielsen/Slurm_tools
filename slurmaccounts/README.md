@@ -42,15 +42,9 @@ The tools
 
 * [slurmaccounts](slurmaccounts) Set up (or reconfigure) the hierarchical tree of Slurm accounts from ``/etc/slurm/accounts.conf``.
   **[Documentation](slurmaccounts.md)**
-  ```
-  slurmaccounts
-  ```
 
 * [slurmaccounts2conf](slurmaccounts2conf) Print the ``accounts.conf`` file from the accounts in the Slurm database.
   **[Documentation](slurmaccounts.md#slurmaccounts2conf-tool)**
-  ```
-  slurmaccounts2conf
-  ```
 
 * [slurmusersettings](slurmusersettings) Create, update or delete Slurm users, and update their fairshare, QOS and limits,
   from ``/etc/slurm/user_settings.conf``.
@@ -61,9 +55,6 @@ The tools
 
 * [slurmusersettings2conf](slurmusersettings2conf) Print the ``user_settings.conf`` file from the user settings in the Slurm database.
   **[Documentation](slurmusersettings.md#slurmusersettings2conf-tool)**
-  ```
-  slurmusersettings2conf
-  ```
 
 ### User reports and maintenance
 
