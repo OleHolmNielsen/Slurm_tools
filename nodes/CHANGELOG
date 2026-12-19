@@ -6,3 +6,6 @@ README.md:
 * The README.md is now the list of the node scripts.  The documentation of the compute node
   OS and firmware updates has moved to node-updates.md, and the psnode example output
   and GPU monitoring to psnode.md.
+
+* Each line of the list of node scripts now starts with the name of the script,
+  followed by its explanation.

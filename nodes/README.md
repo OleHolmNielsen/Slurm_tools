@@ -3,40 +3,39 @@ Slurm node scripts
 
 Some convenient scripts for working with (lists of) nodes:
 
-* Show status, jobs, events, reservations for a list of nodes: [shownode](shownode).
-
+* [shownode](shownode) Show status, jobs, events, reservations for a list of nodes.
   **Recommended** as an easy way to print all relevant information about a node-list.
 
-* Show node ```BootTime, State```, etc.: [shownodetimes](shownodetimes).
+* [shownodetimes](shownodetimes) Show node ```BootTime, State```, etc.
 
-* Drain a node-list: [sdrain](sdrain).
+* [sdrain](sdrain) Drain a node-list.
 
-* Resume a node-list: [sresume](sresume).
+* [sresume](sresume) Resume a node-list.
 
-* Reboot and resume a node-list: [sreboot](sreboot).
+* [sreboot](sreboot) Reboot and resume a node-list.
 
-* Reserve nodes when they become idle: [reserve_on_idle](reserve_on_idle).
+* [reserve_on_idle](reserve_on_idle) Reserve nodes when they become idle.
 
-* Power up/down a node-list: [spowerup](spowerup) and [spowerdown](spowerdown).
+* [spowerup](spowerup) and [spowerdown](spowerdown) Power up/down a node-list.
 
-* Show node events in the Slurm database: [showevents](showevents).
+* [showevents](showevents) Show node events in the Slurm database.
 
-* Show node power values: [showpower](showpower).
+* [showpower](showpower) Show node power values.
 
-* Check dead nodes with a ping: [alive](alive) (may be run from crontab every 10 minutes)
+* [showpower_nvidia](showpower_nvidia) Show Nvidia GPU power values.
 
-* Check node BMCs with a ping: [alive_bmc](alive_bmc) (may be run from crontab regularly)
+* [alive](alive) Check dead nodes with a ping (may be run from crontab every 10 minutes).
 
-* Show Nvidia GPU power values: [showpower_nvidia](showpower_nvidia).
+* [alive_bmc](alive_bmc) Check node BMCs with a ping (may be run from crontab regularly).
 
-* Do a ```ps``` (process status) on a node-list, but exclude system processes: [psnode](psnode).
+* [psnode](psnode) Do a ```ps``` (process status) on a node-list, but exclude system processes.
   **[Documentation](psnode.md)** with GPU monitoring.
 
-* Print Slurm version on a node-list: [sversion](sversion).
+* [sversion](sversion) Print Slurm version on a node-list.
 
-* Check consistency of ```/etc/slurm/topology.conf``` with node-list in ```/etc/slurm/slurm.conf```: [checktopology](checktopology).
+* [checktopology](checktopology) Check consistency of ```/etc/slurm/topology.conf``` with node-list in ```/etc/slurm/slurm.conf```.
 
-* Compute node OS and firmware updates [update_down_node.sh](update_down_node.sh).
+* [update_down_node.sh](update_down_node.sh) Compute node OS and firmware updates.
   **[Documentation](node-updates.md)**
 
 The scripts contain documentation of their usage. 
