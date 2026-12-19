@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 
 PASSPHRASE=""
-KEYTYPES="rsa dsa ecdsa ed25519"
+# ed25519 is the recommended key type, and rsa is for compatibility with old clients.
+# DSA keys are not used: they are not accepted by current OpenSSH versions.
+KEYTYPES="ed25519 rsa"
 AUTHORIZEDKEYS=$HOME/.ssh/authorized_keys
 
 echo Creating the user SSH v2 $AUTHORIZEDKEYS file for user $USER
@@ -52,8 +54,8 @@ do
 		echo Generating SSH key for keytype $keytype
 		/usr/bin/ssh-keygen -t ${keytype} -f id_${keytype} -N "$PASSPHRASE"
 	fi
-	# If the pattern in id_${keytype}.pub is not found, then append it
-	if grep -f id_${keytype}.pub $AUTHORIZEDKEYS > /dev/null
+	# If the key in id_${keytype}.pub is not found (as an exact line), then append it
+	if grep -qxF -f id_${keytype}.pub $AUTHORIZEDKEYS
 	then
 		echo $keytype key already in $AUTHORIZEDKEYS
 	else

@@ -1,0 +1,18 @@
+Date: 19 December 2026
+----------------------
+
+authorized_keys:
+
+* Generate only ed25519 (recommended) and rsa (for compatibility) keys.
+  DSA keys are no longer generated, since they are not accepted by current OpenSSH versions
+  (and OpenSSH 10.0 cannot generate them), and ecdsa keys are not needed.
+
+* Check for an existing key in authorized_keys as an exact line (grep -qxF)
+  instead of using the key as a regular expression.
+
+README.md:
+
+* Document the purpose of the tool, the key types and how to run it, and link the script.
+
+* New section "Post-quantum security": post-quantum protection comes from the key exchange
+  (mlkem768x25519-sha256 in OpenSSH 9.9), which the EL9 crypto subpolicy PQ enables.
