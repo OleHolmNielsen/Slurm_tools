@@ -4,3 +4,15 @@ Date: 19 December 2026
 README.md:
 
 * The link to SchedMD ticket 20932 is now called "ticket 20932" (was "ticket_20932").
+
+slurm_tools_completion.sh:
+
+* The completion for the non-existent command jobstats is now for jobacctstats (from slurmacct).
+
+* New completion for showarrays (as for squeue).
+
+README.md:
+
+* The README now lists all the commands which have completion, grouped as the script registers them
+  (like squeue, like sinfo, and hostlist only), with links to the tools.
+  The commands jobnice, showevents, showjobreasons, slurmacct and showarrays were missing.

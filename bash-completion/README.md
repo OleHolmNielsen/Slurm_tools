@@ -34,34 +34,27 @@ See also our Wiki section [Bash command completion for Slurm](https://wiki.fysik
 Command completion for our Slurm tools
 --------------------------------------------
 
-We utilize the Slurm command completion feature to add command completion for these tools in the present project:
+We utilize the Slurm command completion feature to add command completion for these tools in the present project.
+We leverage the functions defined in ```/usr/share/bash-completion/completions/slurm_completion.sh```:
 
-```
-pestat
-showpower
-showuserjobs
-showuserlimits
-slurmusersettings
-showpartitions
-```
-We leverage the functions defined in ```/usr/share/bash-completion/completions/slurm_completion.sh```
-to offer completions for ```-u``` (username) and ```-p``` (partition name), 
-for example:
+* Like ``squeue``, with completion of options such as ``-u`` (username), ``-p`` (partition name) and ``-A`` (account):
+  [pestat](../pestat/), [showpower](../nodes/showpower), [showuserjobs](../showuserjobs/), [jobnice](../jobs/jobnice),
+  [showuserlimits](../showuserlimits/), [showevents](../nodes/showevents), [showjobreasons](../jobs/showjobreasons),
+  [slurmusersettings](../slurmaccounts/slurmusersettings.md) and [showarrays](../jobs/showarrays.md).
+
+* Like ``sinfo``, with completion of ``-p`` (partition name):
+  [showpartitions](../partitions/), [slurmacct](../slurmacct/slurmacct.md) and [jobacctstats](../slurmacct/jobacctstats.md).
+
+For example:
 ```
 pestat -u user[TAB][TAB]
 showuserjobs -p partition[TAB][TAB]
 ```
 
 Furthermore, a number of our tools only take a Slurm *hostlist* argument (without any -w/-N options):
-```
-shownode
-sdrain
-sresume
-sreboot
-psnode
-spowerdown
-spowerup
-```
+
+* [shownode](../nodes/shownode), [sdrain](../nodes/sdrain), [sresume](../nodes/sresume), [sreboot](../nodes/sreboot),
+  [psnode](../nodes/psnode.md), [spowerdown](../nodes/spowerdown) and [spowerup](../nodes/spowerup).
 
 These are utilized as for example:
 ```
