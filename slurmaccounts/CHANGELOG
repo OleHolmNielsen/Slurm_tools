@@ -1,0 +1,13 @@
+Date: 19 December 2026
+----------------------
+
+README.md:
+
+* The README.md is now a short introduction with the getting started steps and an index of the tools,
+  grouped by purpose, with the usage of each tool.  The documentation has moved to separate pages:
+  concepts.md (basic concepts), slurmaccounts.md (slurmaccounts, accounts.conf and slurmaccounts2conf),
+  slurmusersettings.md (slurmusersettings, user_settings.conf and slurmusersettings2conf)
+  and usertools.md (slurmusertable, showrecentusers, showdeletedusers, showusertres and updateuserlimits).
+  The long example of user_settings.conf can be opened with a click.
+
+* The link to the presentation slides (PDF) was written as an image and is now a normal link.

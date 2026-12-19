@@ -1,0 +1,8 @@
+Date: 19 December 2026
+----------------------
+
+README.md:
+
+* The README.md is now a short index of the tools with the usage of each tool.
+  The documentation has moved to separate pages: slurmacct.md, topreports.md and jobacctstats.md.
+  The long example report of slurmacct can be opened with a click.

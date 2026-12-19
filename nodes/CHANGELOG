@@ -1,0 +1,8 @@
+Date: 19 December 2026
+----------------------
+
+README.md:
+
+* The README.md is now the list of the node scripts.  The documentation of the compute node
+  OS and firmware updates has moved to node-updates.md, and the psnode example output
+  and GPU monitoring to psnode.md.
