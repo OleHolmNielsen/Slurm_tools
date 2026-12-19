@@ -60,6 +60,9 @@ showuserlimits -u username -l GrpTRESRunMins -s cpu,node
 
 The output may look like this example:
 
+<details>
+<summary>Example output of <code>showuserlimits -u xxx -l AssocGrpCPURunMinutesLimit -s cpu</code> (click to open)</summary>
+
 ```
 $ showuserlimits -u xxx -l AssocGrpCPURunMinutesLimit -s cpu
 Association (Parent account):
@@ -78,6 +81,8 @@ Association (User):
 	GrpTRESRunMins = 
 		     cpu:	Limit = 4000000, current value = 3987608
 ```
+
+</details>
 
 If the user has multiple associations with different partitions or clusters, 
 it is useful to narrow down the listings to a particular partition or cluster,
