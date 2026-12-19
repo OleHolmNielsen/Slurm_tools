@@ -7,6 +7,8 @@ README.md:
   The documentation of showjob, showarrays, psjob, jobeff, jobarrayeff and jobmail has moved
   to separate pages (showjob.md etc.), where the long example outputs can be opened with a click.
 
+* The usage of each tool in the index is now shown in a separate box instead of in the text.
+
 showarrays:
 
 * New script which lists the job arrays in the queue (not the jobs which are not array jobs),

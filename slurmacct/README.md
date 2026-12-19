@@ -8,15 +8,25 @@ allowing much more flexibility in the reports.
 The tools are:
 
 * [slurmacct](slurmacct) Generate a report of the top users and Slurm accounts, sorted by decreasing usage,
-  for a selected period, partition, user or account, with the average job parallelism, waiting time and the users' full names:
-  ```slurmacct [-C|-T|-N] [-s Start_time -e End_time | -c | -y | -w | -m monthyear | -Y yyyy ] [-p partition(s)] [-u username] [-a account] [-G | -P ] [-W workdir] [-r report-prefix] [-n] [-h]```.
+  for a selected period, partition, user or account, with the average job parallelism, waiting time and the users' full names.
   **[Documentation](slurmacct.md)**
+  ```
+  slurmacct [-C|-T|-N] [-s Start_time -e End_time | -c | -y | -w | -m monthyear | -Y yyyy ]
+            [-p partition(s)] [-u username] [-a account] [-G | -P ] [-W workdir] [-r report-prefix]
+            [-n] [-h]
+  ```
 
 * [topreports](topreports) Generate the ``slurmacct`` reports for the configured partitions and periods,
-  for example daily from ``crontab``: ```topreports [-m monthyear | -Y yyyy] [-r report-prefix] [-h]```.
+  for example daily from ``crontab``.
   **[Documentation](topreports.md)**
+  ```
+  topreports [-m monthyear | -Y yyyy] [-r report-prefix] [-h]
+  ```
 
 * [jobacctstats](jobacctstats) Print one line per job from the Slurm accounting records, as a Tab-separated .csv file
-  for other statistics tools:
-  ```jobacctstats [-s Start_time -e End_time | -c | -w | -m monthyear] [-p partition(s)] [-r report-prefix] [-n] [-h]```.
+  for other statistics tools.
   **[Documentation](jobacctstats.md)**
+  ```
+  jobacctstats [-s Start_time -e End_time | -c | -w | -m monthyear] [-p partition(s)]
+               [-r report-prefix] [-n] [-h]
+  ```

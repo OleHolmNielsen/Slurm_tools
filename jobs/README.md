@@ -7,29 +7,41 @@ The scripts with a **documentation** link have their own page with the details a
 ### Jobs in the queue
 
 * [showjob](showjob) Show the status of a Slurm job, with both queue and accounting information,
-  the CPU, memory and GPU usage of each job step, and the relevant limits for pending job reasons:
-  ```showjob <jobid | jobid_arraytaskid | SLUID>```.
+  the CPU, memory and GPU usage of each job step, and the relevant limits for pending job reasons.
   **[Documentation](showjob.md)**
+  ```
+  showjob <jobid | jobid_arraytaskid | SLUID>
+  ```
 
 * [showarrays](showarrays) List the job arrays in the queue, one line per array with the number of its jobs
-  running, pending and in other states: ```showarrays [-h | -l | -s | -u [user] | -a [account]] [squeue-options]```.
+  running, pending and in other states.
   **[Documentation](showarrays.md)**
+  ```
+  showarrays [-h | -l | -s | -u [user] | -a [account]] [squeue-options]
+  ```
 
 * [psjob](psjob) ```ps``` process status on a job's node-list, but exclude system processes,
-  with the scratch disk usage and the GPU usage: ```psjob [-c columns | -h] <jobid>```.
+  with the scratch disk usage and the GPU usage.
   **[Documentation](psjob.md)**
+  ```
+  psjob [-c columns | -h] <jobid>
+  ```
 
 * [showjobreasons](showjobreasons) Show list of non-resource reasons for pending jobs, such as AssocGrpCpuLimit and AssocGrpNodeLimit.
 
 ### Job efficiency reports
 
-* [jobeff](jobeff) Print the CPU, memory and GPU efficiency, and the energy consumption, of a completed or running job:
-  ```jobeff [-h | -d] [jobid | SLUID]```.
+* [jobeff](jobeff) Print the CPU, memory and GPU efficiency, and the energy consumption, of a completed or running job.
   **[Documentation](jobeff.md)**
+  ```
+  jobeff [-h | -d] [jobid | SLUID]
+  ```
 
-* [jobarrayeff](jobarrayeff) Print a summary of the CPU, memory and GPU efficiency of the jobs of a job array, one line per job:
-  ```jobarrayeff [-h | -d | -m N] [jobid | SLUID]```.
+* [jobarrayeff](jobarrayeff) Print a summary of the CPU, memory and GPU efficiency of the jobs of a job array, one line per job.
   **[Documentation](jobarrayeff.md)**
+  ```
+  jobarrayeff [-h | -d | -m N] [jobid | SLUID]
+  ```
 
 * [jobmail](jobmail) Slurm ```MailProg``` which adds a ```jobeff``` job efficiency report to the E-mail notifications from ``slurmctld``
   when a job has ended (a ``jobarrayeff`` report in the summary mail of a job array).

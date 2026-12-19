@@ -11,3 +11,5 @@ README.md:
   The long example of user_settings.conf can be opened with a click.
 
 * The link to the presentation slides (PDF) was written as an image and is now a normal link.
+
+* The usage of each tool in the index is now shown in a separate box instead of in the text.

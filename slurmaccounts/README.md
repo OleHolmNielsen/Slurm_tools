@@ -40,27 +40,38 @@ The tools
 
 ### Accounts and user settings
 
-* [slurmaccounts](slurmaccounts) Set up (or reconfigure) the hierarchical tree of Slurm accounts from ``/etc/slurm/accounts.conf``:
-  ```slurmaccounts```.
+* [slurmaccounts](slurmaccounts) Set up (or reconfigure) the hierarchical tree of Slurm accounts from ``/etc/slurm/accounts.conf``.
   **[Documentation](slurmaccounts.md)**
+  ```
+  slurmaccounts
+  ```
 
-* [slurmaccounts2conf](slurmaccounts2conf) Print the ``accounts.conf`` file from the accounts in the Slurm database:
-  ```slurmaccounts2conf```.
+* [slurmaccounts2conf](slurmaccounts2conf) Print the ``accounts.conf`` file from the accounts in the Slurm database.
   **[Documentation](slurmaccounts.md#slurmaccounts2conf-tool)**
+  ```
+  slurmaccounts2conf
+  ```
 
 * [slurmusersettings](slurmusersettings) Create, update or delete Slurm users, and update their fairshare, QOS and limits,
-  from ``/etc/slurm/user_settings.conf``: ```slurmusersettings [-u username]```.
+  from ``/etc/slurm/user_settings.conf``.
   **[Documentation](slurmusersettings.md)**
+  ```
+  slurmusersettings [-u username]
+  ```
 
-* [slurmusersettings2conf](slurmusersettings2conf) Print the ``user_settings.conf`` file from the user settings in the Slurm database:
-  ```slurmusersettings2conf```.
+* [slurmusersettings2conf](slurmusersettings2conf) Print the ``user_settings.conf`` file from the user settings in the Slurm database.
   **[Documentation](slurmusersettings.md#slurmusersettings2conf-tool)**
+  ```
+  slurmusersettings2conf
+  ```
 
 ### User reports and maintenance
 
-* [slurmusertable](slurmusertable) List the usernames with their creation and modification times from the Slurm database ``user_table``:
-  ```slurmusertable [username(s)]```.
+* [slurmusertable](slurmusertable) List the usernames with their creation and modification times from the Slurm database ``user_table``.
   **[Documentation](usertools.md#slurmusertable-tool)**
+  ```
+  slurmusertable [username(s)]
+  ```
 
 * [showrecentusers](showrecentusers) Print the Slurm user settings of recently added users that may need to be updated.
   **[Documentation](usertools.md#showrecentusers-tool)**
@@ -68,10 +79,14 @@ The tools
 * [showdeletedusers](showdeletedusers) Print the Slurm users which have been deleted from the passwd database or have expired.
   **[Documentation](usertools.md#showdeletedusers-tool)**
 
-* [showusertres](showusertres) Show user GrpTRES values, optionally only if greater than some values:
-  ```showusertres [-c num_cpus] [-g num_gpus] [-n num_nodes] | [-u username] | [-h]```.
+* [showusertres](showusertres) Show user GrpTRES values, optionally only if greater than some values.
   **[Documentation](usertools.md#showusertres-tool)**
+  ```
+  showusertres [-c num_cpus] [-g num_gpus] [-n num_nodes] | [-u username] | [-h]
+  ```
 
-* [updateuserlimits](updateuserlimits) Update user limits temporarily, for example increasing limits during weekends:
-  ```updateuserlimits [-r | -h] [list of usernames separated by spaces]```.
+* [updateuserlimits](updateuserlimits) Update user limits temporarily, for example increasing limits during weekends.
   **[Documentation](usertools.md#updateuserlimits-tool)**
+  ```
+  updateuserlimits [-r | -h] [list of usernames separated by spaces]
+  ```
