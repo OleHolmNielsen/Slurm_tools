@@ -1,6 +1,12 @@
 Date: 19 December 2026
 ----------------------
 
+README.md:
+
+* The README.md is now a short index of the scripts, grouped by purpose, with the usage of each script.
+  The documentation of showjob, showarrays, psjob, jobeff, jobarrayeff and jobmail has moved
+  to separate pages (showjob.md etc.), where the long example outputs can be opened with a click.
+
 showarrays:
 
 * New script which lists the job arrays in the queue (not the jobs which are not array jobs),
