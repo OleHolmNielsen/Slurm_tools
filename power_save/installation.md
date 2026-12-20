@@ -47,7 +47,7 @@ export BMC_SUFFIX="b"
 ```
 This file will be sourced by the scripts.
 
-In the ```nodefailresume``` script configure the sysadmin E-mail address in this line:
+In the ```nodefailresume``` script configure the sysadmin E-mail address in this line (the default is ``root``):
 ```
-slurm_notify=<sysadmin-email>
+slurm_notify="root"
 ```

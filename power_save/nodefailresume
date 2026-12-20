@@ -16,7 +16,8 @@ chmod 644 $LOGFILE
 export DATE=`date +"%b %d %T"`
 echo "$DATE nodefailresume nodes $@" >> $LOGFILE
 
-slurm_notify=<sysadmin-email>
+# CONFIGURE the sysadmin E-mail address (the default is root on this host)
+slurm_notify="root"
 my_mail=/usr/bin/mailx
 
 # Notify Slurm administrator of failed node resume
