@@ -1,3 +1,14 @@
+Date: 20 December 2026
+----------------------
+
+showarrays:
+
+* The squeue output fields are given with the field names of squeue -O instead of the letters of squeue -o.
+  The job ID of squeue -o %i is the field JobArrayID, although the squeue man page describes it as the base job ID.
+
+* With -l the JOBID column is as wide as the longest job ID, so long ranges of pending jobs such as
+  1234_[16-63%12] are no longer truncated.
+
 Date: 19 December 2026
 ----------------------
 
