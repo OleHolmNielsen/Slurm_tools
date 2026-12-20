@@ -54,6 +54,10 @@ The scripts with a **documentation** link have their own page with the details a
   ```
 
 * [jobarrayeff](jobarrayeff) Print a summary of the CPU, memory and GPU efficiency of the jobs of a job array, one line per job.
+  The array may be given by its jobid or SLUID, or by any of its jobs (``jobid_arraytaskid``, raw JobID or SLUID),
+  and inside a job it defaults to ``SLURM_ARRAY_JOB_ID``. The jobs not started are listed as ranges per state,
+  and a summary over all jobs gives the min/max and total CPU efficiency and the memory and GPU efficiency.
+  With ``-m N`` only the summary is printed if the array has more than N jobs.
   **[Documentation](jobarrayeff.md)**
   ```
   jobarrayeff [-h | -d | -m N] [jobid | SLUID]
