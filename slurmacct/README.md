@@ -18,6 +18,9 @@ The tools are:
 
 * [topreports](topreports) Generate the ``slurmacct`` reports for the configured partitions and periods,
   for example daily from ``crontab``.
+  The default periods are last month, the current month, the last week and the current year.
+  For each period a report file is made for ALL partitions and for each configured group of partitions,
+  with the CPU usage per parent account, account and user, and for partition groups with GPUs also the GPU usage.
   **[Documentation](topreports.md)**
   ```
   topreports [-m monthyear | -Y yyyy] [-r report-prefix] [-h]
