@@ -30,6 +30,8 @@ The tools are:
 
 * [jobacctstats](jobacctstats) Print one line per job from the Slurm accounting records, as a Tab-separated .csv file
   for other statistics tools. Each job is identified by its raw JobID (``JobIDRaw``), which is unique also for the jobs of a job array.
+  The columns are the JobID, user, number of CPUs, wall-clock hours, number of nodes and number of GPUs.
+  The default period is last month, and the report is written to ``/tmp/job_report_<period>.csv`` (the prefix may be changed with ``-r``).
   **[Documentation](jobacctstats.md)**
   ```
   jobacctstats [-s Start_time -e End_time | -c | -w | -m monthyear] [-p partition(s)]
