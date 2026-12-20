@@ -45,6 +45,9 @@ The scripts with a **documentation** link have their own page with the details a
 ### Job efficiency reports
 
 * [jobeff](jobeff) Print the CPU, memory and GPU efficiency, and the energy consumption, of a completed or running job.
+  The job may be given by its jobid, ``jobid_arraytaskid`` or SLUID, and inside a job it defaults to ``SLURM_JOB_ID``.
+  A raw JobID of an array job (such as the ``ArrayJobID``) reports that array job, not the whole array.
+  For a running job the statistics so far are printed, with the usage of the running job steps from ``sstat``.
   **[Documentation](jobeff.md)**
   ```
   jobeff [-h | -d] [jobid | SLUID]
