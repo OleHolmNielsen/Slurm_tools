@@ -162,6 +162,16 @@ otherwise GPU and energy accounting will be absent from the reports.
   schedjobs [-p partition1[,partition2],...] down|up
   ```
 
+* [sratelimit](sratelimit) Summarize the "RPC rate limit exceeded" lines in ``slurmctld.log``, with the number of lines per user
+  (most lines first) and the first and last timestamps.
+  This requires the RPC rate limiting ``rl_enable`` in ``SlurmctldParameters``
+  (see [slurm.conf](https://slurm.schedmd.com/slurm.conf.html#OPT_rl_enable)), available from Slurm 23.02.
+  The default log file is ``/var/log/slurm/slurmctld.log``, and ``-f`` selects another (also compressed with ``.gz``).
+  With ``-v`` the last line of each user is printed with the command to print all of them.
+  ```
+  sratelimit [-f slurmctld-logfile] [-v]
+  ```
+
 Usage
 -----
 
