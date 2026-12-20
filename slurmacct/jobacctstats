@@ -119,7 +119,7 @@ fi
 # Report time in seconds:
 export SLURM_TIME_FORMAT="%s"
 # Request job data
-export FORMAT="JobID,User,Group,Partition,AllocNodes,AllocCPUS,Submit,Eligible,Start,End,CPUTimeRAW,MaxRSS,AllocTRES,State"
+export FORMAT="JobIDRaw,User,Group,Partition,AllocNodes,AllocCPUS,Submit,Eligible,Start,End,CPUTimeRAW,MaxRSS,AllocTRES,State"
 # Request job states: Cancelled, Completed, Failed, Timeout, Preempted, OUT_OF_MEMORY
 export STATE="ca,cd,f,to,pr,oom"
 
@@ -130,7 +130,9 @@ BEGIN {
 }
 {
 	# Parse input data
-	JobID	= $1		# JobID without .batch extension etc.
+	# The raw JobID is unique for each job: the JobID of an array job (1234_5) or a heterogeneous job
+	# component (1234+0) would be printed as the number 1234 for all the jobs of the array or components.
+	JobID	= $1		# Raw JobID
 	user	= $2		# User name
 	group	= $3		# Group name
 	part	= $4		# Slurm partition name for this job
@@ -166,7 +168,7 @@ BEGIN {
 	# if (ngpus == 0 && part == "sm3090") ngpus = 1
 
 	wallhours = wall/3600
-	printf("%d\t%s\t%d\t%.3f\t%d\t%d\n", JobID, user, total_ncpus, wallhours, nodect, ngpus)
+	printf("%s\t%s\t%d\t%.3f\t%d\t%d\n", JobID, user, total_ncpus, wallhours, nodect, ngpus)
 } ' > $REPORT
 
 echo Report generated to file $REPORT

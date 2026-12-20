@@ -32,8 +32,12 @@ Hint: Specify Start/End time as MMDD (Month and Date)
 The output contains 1 line per job like in this example:
 
 ```
-JobID   user    ncpus   wall    nodes   ngpus
+JobID   user    Ncpus   Wallhrs Nodes   Ngpus
 4110745 user001 8       123.993 1       1
 4111047 user001 8       95.720  1       1
 ...
 ```
+
+The JobID is the raw JobID (the sacct field ``JobIDRaw``), which is unique for each job.
+For example, the jobs of a job array (``1234_5``) each have their own raw JobID.
+[showjob](../jobs/showjob.md) and [jobeff](../jobs/jobeff.md) accept a raw JobID and show the job as ``1234_5``.
