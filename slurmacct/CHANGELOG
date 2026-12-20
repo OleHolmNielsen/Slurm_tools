@@ -3,6 +3,9 @@ Date: 20 December 2026
 
 jobacctstats:
 
+* Bug fix: The default period (last month) is counted back from the 1st of this month. On the 29th-31st,
+  "date -d 'last month'" gave this month, and the end date was the 1st of next month.
+
 * The JobID column is now the raw JobID (JobIDRaw), which is unique for each job.
   Before, the JobID of an array job (1234_5) or a heterogeneous job component (1234+0)
   was printed as the number 1234 for all the jobs of the array or components.

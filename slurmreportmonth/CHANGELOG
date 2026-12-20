@@ -1,3 +1,11 @@
+Date: 20 December 2026
+----------------------
+
+slurmreportmonth:
+
+* Bug fix: The default period (last month) is counted back from the 1st of this month. On the 29th-31st,
+  "date -d 'last month'" gave this month, so the report was empty and named after this month.
+
 Date: 19 December 2026
 ----------------------
 

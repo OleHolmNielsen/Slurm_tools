@@ -86,11 +86,14 @@ shift $((OPTIND-1))
 # Test if either start_time or end_time are empty strings
 if test -z "$start_time" -o -z "$end_time"
 then
-	MONTH=`date -d "last month" +%m`
-	YEAR=`date -d "last month" +%Y`
+	# Count back from the 1st of this month: "date -d 'last month'" on the 29th-31st may give this month
+	# (for example "December 31 - 1 month" is "November 31", which becomes December 1)
+	lastmonth="`date +%Y-%m-01` -1 month"
+	MONTH=`date -d "$lastmonth" +%m`
+	YEAR=`date -d "$lastmonth" +%Y`
 	REPORT_NAME=${YEAR}_${MONTH}
-	start_time=`date -d "last month" +%m01%y`
-	end_time=`date -d "last month + 1 month" +%m01%y`
+	start_time=`date -d "$lastmonth" +%m01%y`
+	end_time=`date +%m01%y`
 fi
 
 REPORT=${REPORT_PREFIX}_${REPORT_NAME}.csv

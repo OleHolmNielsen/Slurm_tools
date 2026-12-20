@@ -112,12 +112,13 @@ fi
 # Test if either START or END are empty strings
 if test -z "$START" -o -z "$END"
 then
-	MONTH=`date -d "last month" +%B`
-	YEAR=`date -d "last month" +%Y`
+	# Count back from the 1st of this month: "date -d 'last month'" on the 29th-31st may give this month
+	# (for example "December 31 - 1 month" is "November 31", which becomes December 1)
+	lastmonth="`date +%Y-%m-01` -1 month"
+	MONTH=`date -d "$lastmonth" +%B`
+	YEAR=`date -d "$lastmonth" +%Y`
 	REPORT_NAME=${MONTH}_${YEAR}
-	# START=`date -d "-1 month -$(($(date +%-d)-1)) day" +%m%d%y`
-	START=`date -d "last month" +%m01%y`
-	# END=`date -d "-$(date +%d) day" +%D`
+	START=`date -d "$lastmonth" +%m01%y`
 	END=`date +%m01%y`
 fi
 
