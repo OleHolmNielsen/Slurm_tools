@@ -1,3 +1,19 @@
+Date: 20 December 2026
+----------------------
+
+* Bug fix: notify_nodes_down and notify_nodes_drained run "sacct -a", so that the recent jobs on the nodes
+  are listed. Without -a, sacct showed only the jobs of the slurm user running the trigger, which are none.
+
+* Bug fix: If my_flags="--flags=PERM" is set, the scripts no longer set a new trigger at each event,
+  since a permanent trigger is not purged, so a new trigger (and mail) would be added at every event.
+  README.md: Describe the permanent triggers.
+
+* notify_slurmdbd_resumed sets the trigger with the full option name --primary_slurmdbd_resumed_operation
+  (the abbreviation --primary_slurmdbd_resumed was accepted by strigger).
+
+* notify_primary_slurmctld_resumed_operation mails root by default, like the other scripts
+  (in stead of a site-specific address), and its header comment names its event.
+
 Date: 19 December 2026
 ----------------------
 

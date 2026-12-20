@@ -65,6 +65,10 @@ slurm> strigger --set --node --down    --program=/usr/local/bin/notify_nodes_dow
 slurm> strigger --set --node --drained --program=/usr/local/bin/notify_nodes_drained
 ```
 
+A trigger is purged after its event, so each script sets a new trigger for the next event.
+Alternatively, uncomment ``my_flags="--flags=PERM"`` in a script and add ``--flags=PERM`` to the ``strigger --set`` command above,
+so that the trigger is permanent: the script will then not set a new trigger.
+
 To display enabled triggers:
 
 ```

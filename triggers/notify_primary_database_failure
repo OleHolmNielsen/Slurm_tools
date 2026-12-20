@@ -23,9 +23,15 @@ fi
 
 # Commands to be run for notification
 function my_tasks() {
-	# Submit trigger for next event ($0 = this script)
-	echo Setting new trigger --primary_database_failure --program=$0
-	strigger --set --primary_database_failure --program=$0 $my_flags
+	# Submit trigger for next event ($0 = this script),
+	# unless the trigger is permanent (then a new trigger would be added at every event)
+	if [[ "$my_flags" == *PERM* ]]
+	then
+		echo "The trigger is permanent ($my_flags), so no new trigger is set"
+	else
+		echo Setting new trigger --primary_database_failure --program=$0
+		strigger --set --primary_database_failure --program=$0 $my_flags
+	fi
 }
 
 # Notify Slurm administrator of node state

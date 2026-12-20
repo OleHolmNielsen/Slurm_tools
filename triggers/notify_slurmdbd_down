@@ -25,10 +25,16 @@ fi
 function my_tasks() {
 	echo The slurmdbd configuration in slurm.conf:
 	scontrol show config | grep AccountingStorageHost
-	# Submit trigger for next event ($0 = this script)
+	# Submit trigger for next event ($0 = this script),
+	# unless the trigger is permanent (then a new trigger would be added at every event)
 	# Possible DBD triggers: --primary_slurmdbd_failure --primary_slurmdbd_resumed_operation
-	echo Setting new trigger --primary_slurmdbd_failure --program=$0
-	strigger --set --primary_slurmdbd_failure --program=$0 $my_flags
+	if [[ "$my_flags" == *PERM* ]]
+	then
+		echo "The trigger is permanent ($my_flags), so no new trigger is set"
+	else
+		echo Setting new trigger --primary_slurmdbd_failure --program=$0
+		strigger --set --primary_slurmdbd_failure --program=$0 $my_flags
+	fi
 }
 
 # Notify Slurm administrator of node state
