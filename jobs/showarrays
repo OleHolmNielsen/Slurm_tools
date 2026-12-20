@@ -58,17 +58,22 @@ do
 	shift
 done
 
-# Array jobs have an ArrayTaskID (%K), while jobs which are not array jobs have N/A.
+# Array jobs have an ArrayTaskID, while jobs which are not array jobs have N/A.
+# squeue -O has no field for the JobID of -o %i (1234_5, or 1234_[5-30] for pending jobs),
+# so it is made from the ArrayJobID and ArrayTaskID (a range of pending jobs is shown in brackets).
 if [ $list -eq 1 ]
 then
-	squeue "${squeue_options[@]}" -o '%.18i %.9P %.10u %.10a %.8T %.10M %.6D %R|%K' |
-		awk -F'|' 'NR == 1 { print $1; next } $NF != "N/A" { sub(/\|[^|]*$/, ""); print }'
+	squeue "${squeue_options[@]}" \
+		-O 'ArrayJobID:0|,ArrayTaskID:0|,Partition:.9 ,UserName:.10 ,Account:.10 ,State:.8 ,TimeUsed:.10 ,NumNodes:.6 ,ReasonList:0' |
+		awk -F'|' '
+		NR == 1 { printf "%18s %s\n", "JOBID", $3; next }
+		$2 != "N/A" { printf "%18s %s\n", $1 ($2 ~ /^[0-9]+$/ ? "_" $2 : "_[" $2 "]"), $3 }'
 	exit ${PIPESTATUS[0]}
 fi
 
 # With -r every pending array job is listed on its own line, so that the jobs can be counted.
 # JobName is the last field, so that a "|" in it cannot shift other fields.
-squeue_data=$(squeue "${squeue_options[@]}" -h -r -o '%F|%K|%u|%a|%P|%T|%j')
+squeue_data=$(squeue "${squeue_options[@]}" -h -r -O 'ArrayJobID:0|,ArrayTaskID:0|,UserName:0|,Account:0|,Partition:0|,State:0|,Name:0')
 status=$?
 [ $status -ne 0 ] && exit $status
 
