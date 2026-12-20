@@ -102,8 +102,17 @@ otherwise GPU and energy accounting will be absent from the reports.
 * [sbadjobs](sbadjobs) Print a warning about bad jobs hanging indefinitely in the queue.
 
 * [notifybadjob](notifybadjob) Notify about or Kill a badly behaving job and send information mail to the user.
+  The operator selects the reason from a numbered list (the ``REASONS`` in the script), which applies to all the jobs given.
+  The mail contains the reason, the job information from ``scontrol``, for a started job the node status from [pestat](../pestat/)
+  and the processes from [psjob](psjob.md), and the newest files in the job's working directory
+  (or a warning if the directory contains very many files).
+  With ``-k`` the job is also killed (``scancel``) and logged in ``/var/log/notifybadjob.log``.
   A numeric jobid which is the raw JobID of an array job (as in ``SLURM_JOB_ID``) means that array job (``jobid_arraytaskid``),
   so that only that job is killed, as with [psjob](psjob.md) and [showjob](showjob.md).
+  Configure the mail addresses and URLs at the top of the script.
+  ```
+  notifybadjob [-k] jobid [jobid ...]
+  ```
 
 * [warn_maxjobs](warn_maxjobs) Issue warnings about the number of Slurm jobs approaching MaxJobCount.
 
