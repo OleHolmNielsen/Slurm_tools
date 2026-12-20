@@ -1,6 +1,18 @@
 Date: 20 December 2026
 ----------------------
 
+sbadjobs:
+
+* The squeue fields are now given with "squeue -O", since an SQUEUE_FORMAT in the environment took precedence
+  over the SQUEUE_FORMAT2 of the script, so the output from crontab and from a shell differed.
+
+* The job reason is no longer truncated to 16 characters, so that the reasons JobLaunchFailure, PartitionInactive,
+  PartitionNodeLimit, PartitionTimeLimit, WaitingForScheduling and JobHoldMaxRequeue (in parentheses) are found,
+  and the jobs waiting for a maintenance reservation ("ReqNodeNotAvail, Reserved for maintenance") are omitted.
+
+* The job reason is matched exactly against the list of reasons, not anywhere in the line (such as in the job name).
+  The array jobs are shown as jobid_arraytaskid.
+
 showjobreasons:
 
 * The pending jobs are now counted per user, account, partition and reason. Before, "uniq -c -w 20" only

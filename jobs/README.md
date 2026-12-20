@@ -100,6 +100,12 @@ otherwise GPU and energy accounting will be absent from the reports.
 ### Administration
 
 * [sbadjobs](sbadjobs) Print a warning about bad jobs hanging indefinitely in the queue.
+  A bad job has one of the reasons in the ``REASONLIST`` variable of the script, such as ``JobHeldAdmin``, ``InvalidQOS``,
+  ``PartitionTimeLimit`` or ``ReqNodeNotAvail``, but jobs waiting for a maintenance reservation are omitted.
+  Nothing is printed if there are no bad jobs, so it may be run from ``crontab`` (see below).
+  ```
+  sbadjobs
+  ```
 
 * [notifybadjob](notifybadjob) Notify about or Kill a badly behaving job and send information mail to the user.
   The operator selects the reason from a numbered list (the ``REASONS`` in the script), which applies to all the jobs given.

@@ -10,15 +10,28 @@ REASONLIST="JobHeldAdmin|BadConstraints|InvalidAccount|InvalidQOS|JobLaunchFailu
 # Suppress printing of jobs with non job related reasons:
 DONTPRINT="Reserved for maintenance"
 
-# Configure the columns printed by squeue
-# export SQUEUE_FORMAT="%.18i %.10P %.8j %.8u %.8a %.10T %.9Q %.10M %.9l %.6D %.6C %m %R"
-export SQUEUE_FORMAT2="JobID:8,Partition:11,QOS:7,Name:10 ,UserName:9,Account:9,State:8,PriorityLong:9,ReasonList:16"
-
-if [ -z "$DONTPRINT" ]
-then
-	# echo "$SQUEUE_FORMAT2"
-	squeue | egrep "$REASONLIST"
-else
-	# echo "$SQUEUE_FORMAT2"
-	squeue | egrep "$REASONLIST" | egrep -v "$DONTPRINT"
-fi
+# The squeue fields are given with -O, which takes precedence over any SQUEUE_FORMAT or SQUEUE_FORMAT2
+# in the environment, so that the output is the same from crontab and from a shell.
+# The fields are separated by "|" (without padding), and the job name is the last field,
+# so that a "|" in it cannot shift the other fields. The job reason is printed in full,
+# as the reasons may be long (for example "ReqNodeNotAvail, Reserved for maintenance").
+squeue -h -O "JobArrayID:|,Partition:|,QOS:|,UserName:|,Account:|,State:|,PriorityLong:|,Reason:|,Name:" |
+awk -F'|' -v reasonlist="$REASONLIST" -v dontprint="$DONTPRINT" '
+BEGIN {
+	n = split(reasonlist, a, "|")
+	for (i = 1; i <= n; i++) bad[a[i]] = 1
+	fmt = "%14s %-11.11s %-7.7s %-10.10s %-9.9s %-9.9s %-8.8s %9s %s\n"
+}
+{
+	reason = $8
+	# The reason code is the first word of the reason (such as "ReqNodeNotAvail, Reserved for maintenance")
+	code = reason
+	sub(/[ ,].*/, "", code)
+	if (!(code in bad)) next
+	if (dontprint != "" && index(reason, dontprint) > 0) next
+	name = $9
+	for (i = 10; i <= NF; i++) name = name "|" $i
+	# Print a header line before the first bad job only, so that nothing is printed if there are none
+	if (!header++) printf(fmt, "JOBID", "PARTITION", "QOS", "NAME", "USER", "ACCOUNT", "STATE", "PRIORITY", "REASON")
+	printf(fmt, $1, $2, $3, name, $4, $5, $6, $7, reason)
+}'
