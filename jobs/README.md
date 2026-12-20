@@ -119,6 +119,12 @@ otherwise GPU and energy accounting will be absent from the reports.
   ```
 
 * [joblist](joblist) Handy utility for converting jobids to a comma-separated list when the input may be separated by spaces or in a multi-line file.
+  The jobs in the file given by ``-f`` (one or more per line) are sorted with duplicates removed and appended to the jobs given as arguments.
+  It exits with an error if the list contains anything but jobids (digits, ``_`` and commas), so that it can be used to check a job list,
+  as in [jobnice](jobnice). For example, ``joblist -f jobs.txt 5`` may print ``5,111,333``.
+  ```
+  joblist [-f jobfile] job [[,]jobs ...]
+  ```
 
 ### Administration
 
