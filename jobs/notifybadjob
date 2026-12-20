@@ -201,6 +201,19 @@ EOF
 process_job() {
 	local jobid=$1
 
+	# A numeric jobid may be the raw JobID (as in SLURM_JOB_ID) of an array job: use that job as jobid_arraytaskid.
+	# This matters for the last array job to start, which has the ArrayJobID as its raw JobID,
+	# because for that ID squeue lists all the jobs of the array (and scancel would cancel all of them).
+	if [[ $jobid =~ ^[0-9]+$ ]]; then
+		local arrayjob
+		arrayjob=$(squeue -h -O "JobID:|,ArrayJobID:|,ArrayTaskID:" -j "$jobid" 2>/dev/null |
+			awk -F'|' -v id="$jobid" '$1 == id && $3 ~ /^[0-9]+$/ { print $2 "_" $3; exit }')
+		if [[ -n "$arrayjob" ]]; then
+			echo "JobID $jobid is array job $arrayjob"
+			jobid=$arrayjob
+		fi
+	fi
+
 	# Check that the job exists and is not a job array with multiple jobs
 	local squeue_state
 	if ! squeue_state=$(squeue -h -O State -j "$jobid"); then

@@ -16,6 +16,13 @@ jobarrayeff:
   the steps of all the running jobs of the array, so their steps were counted twice.
   Now each step is counted once.
 
+psjob, notifybadjob:
+
+* A numeric jobid which is the raw JobID of an array job (as in SLURM_JOB_ID) is used as that
+  array job (jobid_arraytaskid), as in showjob. The last array job to start has the ArrayJobID as its
+  raw JobID, for which squeue lists all the jobs of the array, so the scripts asked to select one of them.
+  notifybadjob -k then cancels only that array job.
+
 showjob:
 
 * A numeric jobid which is the raw JobID of an array job (as in SLURM_JOB_ID) is shown as that

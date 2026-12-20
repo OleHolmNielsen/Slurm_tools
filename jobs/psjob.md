@@ -12,6 +12,12 @@ Back to the [list of job scripts](README.md).
 psjob [-c columns | -h] <jobid>
 ```
 
+The job is given by its ``jobid``, or for an array job as ``jobid_arraytaskid``.
+A numeric ``jobid`` may also be the raw JobID of an array job (as in ``SLURM_JOB_ID``, or the ``Job ID`` line of ``jobeff``),
+which is then used as ``jobid_arraytaskid``. The last array job to start has the ``ArrayJobID`` as its raw JobID,
+so ``psjob 1234`` shows that job (such as ``1234_35``). If a job array with several jobs in the queue is given otherwise
+(by the record of its pending jobs, such as ``1234_[36-99]``), ``psjob`` asks you to select one of the array jobs.
+
 Requires [ClusterShell](https://clustershell.readthedocs.io/en/latest/intro.html).
 
 ## GPU monitoring

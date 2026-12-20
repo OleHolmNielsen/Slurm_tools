@@ -73,6 +73,8 @@ otherwise GPU and energy accounting will be absent from the reports.
 * [sbadjobs](sbadjobs) Print a warning about bad jobs hanging indefinitely in the queue.
 
 * [notifybadjob](notifybadjob) Notify about or Kill a badly behaving job and send information mail to the user.
+  A numeric jobid which is the raw JobID of an array job (as in ``SLURM_JOB_ID``) means that array job (``jobid_arraytaskid``),
+  so that only that job is killed, as with [psjob](psjob.md) and [showjob](showjob.md).
 
 * [warn_maxjobs](warn_maxjobs) Issue warnings about the number of Slurm jobs approaching MaxJobCount.
 

@@ -71,6 +71,19 @@ shift $((OPTIND-1))
 jobid=$1
 # The jobid must be a number, or jobid_arraytaskid for an array job task
 [[ $jobid =~ ^[0-9]+(_[0-9]+)?$ ]] || die "<jobid> must be a number or jobid_arraytaskid"
+# A numeric jobid may be the raw JobID (as in SLURM_JOB_ID) of an array job: use that job as jobid_arraytaskid.
+# This matters for the last array job to start, which has the ArrayJobID as its raw JobID,
+# because for that ID squeue lists all the jobs of the array.
+if [[ $jobid =~ ^[0-9]+$ ]]
+then
+	arrayjob=$(squeue -h -O "JobID:|,ArrayJobID:|,ArrayTaskID:" -j "$jobid" 2>/dev/null |
+		awk -F'|' -v id="$jobid" '$1 == id && $3 ~ /^[0-9]+$/ { print $2 "_" $3; exit }')
+	if [[ -n $arrayjob ]]
+	then
+		echo "JobID $jobid is array job $arrayjob"
+		jobid=$arrayjob
+	fi
+fi
 
 #########################################################################
 # Check the job state
