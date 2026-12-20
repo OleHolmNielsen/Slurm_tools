@@ -79,17 +79,11 @@ done
 shift $((OPTIND-1))
 
 # Check if any partition in the comma-separated list $1 has GPU TRES resources.
-# An empty list means ALL partitions: then all partitions in the current Slurm configuration are checked.
 # Return 0 if GPUs were found, 1 if not, and 2 if none of the partitions exist
 # in the current Slurm configuration (historical partitions only), so GPUs could not be checked.
 function has_gpus()
 {
 	local p config found=0
-	if [[ -z "$1" ]]
-	then
-		scontrol show partition 2> /dev/null | grep TRES | grep -q gres/gpu
-		return
-	fi
 	for p in ${1//,/ }
 	do
 		config=$(scontrol show partition "$p" 2> /dev/null) || continue
@@ -99,7 +93,7 @@ function has_gpus()
 			return 0
 		fi
 	done
-	if (( found == 0 ))
+	if [[ -n "$1" ]] && (( found == 0 ))
 	then
 		return 2
 	fi

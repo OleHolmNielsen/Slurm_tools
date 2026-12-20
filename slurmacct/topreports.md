@@ -38,7 +38,7 @@ Each report file contains the cluster utilization from ``sreport`` in the period
   summed per parent account (``-P``), per account (``-G``) and per user.
 * The CPU usage (``slurmacct -C``) summed per parent account, per account and per user.
 
-For ALL partitions, the GPU usage reports are made if any partition in the current Slurm configuration has GPUs.
+The ALL partitions report file contains only the CPU usage reports.
 Partition groups in which none of the partitions exist in the current Slurm configuration (historical partitions only)
 cannot be checked for GPUs, so they only get the CPU usage reports, with a warning at the top of the report file.
 
