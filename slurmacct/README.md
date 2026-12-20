@@ -9,6 +9,8 @@ The tools are:
 
 * [slurmacct](slurmacct) Generate a report of the top users and Slurm accounts, sorted by decreasing usage,
   for a selected period, partition, user or account, with the average job parallelism, waiting time and the users' full names.
+  The report shows the CPU usage (default), the GPU usage (``-T``) or the node usage (``-N``),
+  per user, or summed per account (``-G``) or per parent account (``-P``).
   **[Documentation](slurmacct.md)**
   ```
   slurmacct [-C|-T|-N] [-s Start_time -e End_time | -c | -y | -w | -m monthyear | -Y yyyy ]
