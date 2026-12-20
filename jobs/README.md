@@ -25,6 +25,8 @@ The scripts with a **documentation** link have their own page with the details a
 
 * [psjob](psjob) ```ps``` process status on a job's node-list, but exclude system processes,
   with the scratch disk usage and the GPU usage.
+  The job may be given as ``jobid``, ``jobid_arraytaskid``, or the raw JobID of an array job.
+  ``-c`` sets the width of the ``ps`` lines (default 100 columns). Requires ClusterShell (``clush``).
   **[Documentation](psjob.md)**
   ```
   psjob [-c columns | -h] <jobid>
