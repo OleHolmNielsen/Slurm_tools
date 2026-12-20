@@ -20,12 +20,49 @@ where:
         -h: Print this help information
 ```
 
+The year given with ``-Y`` must be in the range 2010 to 2040.
+The [slurmacct](slurmacct.md) tool must be in the ``PATH`` (``/usr/local/bin`` and ``/usr/local/sbin`` are added to it).
+
+For example, to make the default reports every night with ``crontab``:
+```
+30 2 * * * /usr/local/bin/topreports > /dev/null
+```
+
+## The reports
+
+For each period, ``topreports`` makes a report file for ALL partitions,
+and a report file for each group of partitions in the partition list (see Configuration below).
+Each report file contains the cluster utilization from ``sreport`` in the period, followed by these ``slurmacct`` reports:
+
+* If the group's partitions have GPUs (``gres/gpu`` in the partition's ``TRES``): the GPU usage (``slurmacct -T``)
+  summed per parent account (``-P``), per account (``-G``) and per user.
+* The CPU usage (``slurmacct -C``) summed per parent account, per account and per user.
+
+For ALL partitions, the GPU usage reports are made if any partition in the current Slurm configuration has GPUs.
+Partition groups in which none of the partitions exist in the current Slurm configuration (historical partitions only)
+cannot be checked for GPUs, so they only get the CPU usage reports, with a warning at the top of the report file.
+
+The report files are named ``<PREFIX>.<period>`` for ALL partitions,
+and ``<PREFIX>.<partition>.<period>`` for a group of partitions, named after the first partition in the group,
+for example ``/tmp/Top.November_2026`` and ``/tmp/Top.xeon24el8.November_2026``.
+The period names are those of ``slurmacct``: ``Monthname_YYYY`` for last month and with ``-m``,
+``Current_month``, ``Last_week``, ``Current_year``, and ``<Start_time>_<End_time>`` with ``-Y`` (such as ``010125_010126``).
+Existing report files of the same period are overwritten.
+
+If ``slurmacct`` fails (most likely because the Slurm database is not responding), ``topreports`` stops at once,
+so that no reports with missing data are made, and lists the report files made so far.
+At the end, a summary is printed with the run time of each period, the slowest reports, any historical partition groups,
+and the list of report files.
+
 ## Configuration
 
 You should configure some items in the script:
 
-* Partition list: overlapping partitions are comma-separated so they will be reported together.
-* Directory and report file name prefix: ```PREFIX``` or use the option ```[-r report-prefix]```.
+* Partition list (``partitionlist``): one group of partitions per line, comma-separated, which are reported together,
+  for example overlapping partitions, or the old and new names of renamed partitions.
+  The list may include historical partitions which have since been renamed or deleted,
+  since the Slurm database still contains their jobs.
+* Directory and report file name prefix: ```PREFIX``` (default ``/tmp/Top``) or use the option ```[-r report-prefix]```.
 
 Note: Since the [topreports](topreports) tool prints **Slurm parent accounts** when using  the option ```slurmacct -P```,
 use of this option requires the Slurm accounts **PARENTFILE** ```/etc/slurm/accounts.conf```.

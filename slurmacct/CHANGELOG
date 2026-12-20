@@ -10,6 +10,15 @@ jobacctstats:
 * Removed the -n option from the usage, as it was not implemented: jobacctstats -n printed the usage and exited.
   The unused options -u and -g are no longer accepted either.
 
+topreports:
+
+* The report file for ALL partitions now also contains the GPU usage reports (per parent account, account and user),
+  if any partition in the current Slurm configuration has GPUs. Before, only the partition groups with GPUs got GPU reports.
+
+topreports.md:
+
+* Documented the reports and report files which are made, the crontab usage, and the partition list configuration.
+
 jobacctstats.md:
 
 * Documented the report file name, the jobs included in the report, and the meaning of each column.
