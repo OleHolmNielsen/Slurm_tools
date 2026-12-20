@@ -59,15 +59,21 @@ do
 done
 
 # Array jobs have an ArrayTaskID, while jobs which are not array jobs have N/A.
-# squeue -O has no field for the JobID of -o %i (1234_5, or 1234_[5-30] for pending jobs),
-# so it is made from the ArrayJobID and ArrayTaskID (a range of pending jobs is shown in brackets).
+# JobArrayID is the JobID of -o %i (1234_5, or 1234_[5-30] for pending jobs), even though the
+# squeue man page describes it as the base job ID (which is ArrayJobID).
+# The JobID column is as wide as the longest JobID, as a fixed field width would truncate long ranges.
 if [ $list -eq 1 ]
 then
 	squeue "${squeue_options[@]}" \
-		-O 'ArrayJobID:0|,ArrayTaskID:0|,Partition:.9 ,UserName:.10 ,Account:.10 ,State:.8 ,TimeUsed:.10 ,NumNodes:.6 ,ReasonList:0' |
+		-O 'JobArrayID:0|,ArrayTaskID:0|,Partition:.9 ,UserName:.10 ,Account:.10 ,State:.8 ,TimeUsed:.10 ,NumNodes:.6 ,ReasonList:0' |
 		awk -F'|' '
-		NR == 1 { printf "%18s %s\n", "JOBID", $3; next }
-		$2 != "N/A" { printf "%18s %s\n", $1 ($2 ~ /^[0-9]+$/ ? "_" $2 : "_[" $2 "]"), $3 }'
+		NR == 1 { header = $3; w = 18; next }
+		$2 != "N/A" { id[++n] = $1; rest[n] = $3; if (length($1) > w) w = length($1) }
+		END {
+			if (header == "") exit	# No output from squeue (an error)
+			printf "%" w "s %s\n", "JOBID", header
+			for (i = 1; i <= n; i++) printf "%" w "s %s\n", id[i], rest[i]
+		}'
 	exit ${PIPESTATUS[0]}
 fi
 
