@@ -8,6 +8,9 @@ The scripts with a **documentation** link have their own page with the details a
 
 * [showjob](showjob) Show the status of a Slurm job, with both queue and accounting information,
   the CPU, memory and GPU usage of each job step, and the relevant limits for pending job reasons.
+  A raw JobID of an array job (as in ``SLURM_JOB_ID``) shows that array job as ``jobid_arraytaskid``.
+  The accounting information is only shown to root and the job's owner.
+  Each accounting table prints at most 50 lines (set ``SHOWJOB_MAXLINES`` to change this).
   **[Documentation](showjob.md)**
   ```
   showjob <jobid | jobid_arraytaskid | SLUID>
