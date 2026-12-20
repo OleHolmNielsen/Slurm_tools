@@ -88,6 +88,28 @@ then
 	echo "SLUID $sluid is JobID $jobid"
 fi
 
+# A numeric jobid may be the raw JobID (as in SLURM_JOB_ID) of an array job: show that job as jobid_arraytaskid.
+# This matters for the last array job to start, which has the ArrayJobID as its raw JobID,
+# because for that ID squeue and sacct list all the jobs of the array.
+# Pending array jobs which have not been split off from the array record (such as 123_[5-10])
+# have no single array task, so for them the jobid is used as given.
+if [[ $jobid =~ ^[0-9]+$ ]]
+then
+	# First look in the queue, then in the accounting database
+	arrayjob=`squeue -h -O "JobID:|,ArrayJobID:|,ArrayTaskID:" -j $jobid 2>/dev/null |
+		gawk -F'|' -v id=$jobid '$1 == id && $3 ~ /^[0-9]+$/ { print $2 "_" $3; exit }'`
+	if [[ -z "$arrayjob" ]]
+	then
+		arrayjob=`sacct -nP -X -j $jobid -o JobIDRaw,JobID 2>/dev/null |
+			gawk -F'|' -v id=$jobid '$1 == id && $2 ~ /^[0-9]+_[0-9]+$/ { print $2; exit }'`
+	fi
+	if [[ -n "$arrayjob" ]]
+	then
+		echo "JobID $jobid is array job $arrayjob (for all jobs of the array use: jobarrayeff ${arrayjob%_*})"
+		jobid=$arrayjob
+	fi
+fi
+
 # Print the limits of a QOS that are set, with their current usage, for the whole QOS
 # and for the account and user of the job (from the slurmctld association manager).
 # scontrol prints each limit as limit(usage), where a limit of N means no limit.

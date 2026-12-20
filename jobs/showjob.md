@@ -18,6 +18,11 @@ A SLUID is converted to the jobid by looking first in the queue (``squeue``) and
 and the line ``SLUID <sluid> is JobID <jobid>`` is printed.
 Note that the Slurm database has a separate SLUID per job record, which changes when a job is requeued or resized.
 
+A numeric ``jobid`` may also be the raw JobID of an array job (as in ``SLURM_JOB_ID``, or the ``Job ID`` line of ``jobeff``).
+That job is then shown as ``jobid_arraytaskid``, and the line ``JobID <jobid> is array job <jobid_arraytaskid>`` is printed.
+The last array job to start has the ``ArrayJobID`` as its raw JobID, so ``showjob 1234`` shows that job (such as ``1234_35``),
+not the whole array. Use [jobarrayeff](jobarrayeff.md) for a summary of all jobs of the array.
+
 ## Requirements
 
 * GNU awk (``gawk``) version 4.0 or newer. The script checks this and stops with an error message if ``gawk`` is missing or too old.
@@ -47,7 +52,8 @@ For a job in the queue ``showjob`` prints:
 * When the job has started (any state except ``PENDING``, for example ``RUNNING``, ``SUSPENDED`` or ``COMPLETING``),
   the accounting information described below.
 
-If the jobid of a job array with several jobs in the queue is given, ``showjob`` lists the array jobs and asks you to select one of them.
+Pending array jobs which have not been split off from the array record (such as ``1234_[5-30]``) have the ``ArrayJobID`` as their raw JobID.
+If that jobid is given while several jobs of the array are in the queue, ``showjob`` lists the array jobs and asks you to select one of them.
 For a heterogeneous job the job summary is for the first component, and the queued job information is for all components.
 
 Example of the additional information for a job pending with a QOS reason:
@@ -105,7 +111,7 @@ that the job was not found in the Slurm database, or that it is not visible to y
 
 The exit code of ``showjob`` is 0 on success,
 and 1 for usage errors, if ``gawk`` is missing, if the job or SLUID was not found or is not visible to you,
-if a job array with several jobs in the queue was given, or if the job belongs to another user.
+if the record of pending array jobs was given while several jobs of the array are in the queue, or if the job belongs to another user.
 
 ## Example
 

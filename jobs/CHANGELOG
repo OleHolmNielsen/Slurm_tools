@@ -16,6 +16,13 @@ jobarrayeff:
   the steps of all the running jobs of the array, so their steps were counted twice.
   Now each step is counted once.
 
+showjob:
+
+* A numeric jobid which is the raw JobID of an array job (as in SLURM_JOB_ID) is shown as that
+  array job (jobid_arraytaskid), as in jobeff. The last array job to start has the ArrayJobID as its
+  raw JobID, so showjob 1234 now shows that job instead of asking to select one of the array jobs
+  (while the array is in the queue) or showing the whole array (after it has left the queue).
+
 jobeff:
 
 * Fixed the CPU usage and energy of the last array job to start (whose raw job ID is the ArrayJobID):
