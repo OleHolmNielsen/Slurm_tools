@@ -12,7 +12,7 @@
 function usage()
 {
 	cat <<EOF
-Usage: $0 [-s Start_time -e End_time | -c | -w | -m monthyear] [-p partition(s)] [-r report-prefix] [-n] [-h]
+Usage: $0 [-s Start_time -e End_time | -c | -w | -m monthyear] [-p partition(s)] [-r report-prefix] [-h]
 where:
 	-s Start_time [last month]: Starting time of accounting period.
 	-e End_time [last month]: End time of accounting period.
@@ -38,7 +38,7 @@ export partition=""
 export month="last"
 
 # Process options
-while getopts "p:u:g:s:e:r:m:cwhn" options; do
+while getopts "p:s:e:r:m:cwh" options; do
 	case $options in
 		p )     export partition=$OPTARG
 			export partitionselect="--partition $OPTARG"

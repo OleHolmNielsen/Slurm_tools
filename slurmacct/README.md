@@ -28,5 +28,5 @@ The tools are:
   **[Documentation](jobacctstats.md)**
   ```
   jobacctstats [-s Start_time -e End_time | -c | -w | -m monthyear] [-p partition(s)]
-               [-r report-prefix] [-n] [-h]
+               [-r report-prefix] [-h]
   ```
