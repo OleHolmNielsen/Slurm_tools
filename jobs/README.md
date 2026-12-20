@@ -90,10 +90,22 @@ otherwise GPU and energy accounting will be absent from the reports.
 ### Managing jobs
 
 * [jobqos](jobqos) Set Quality of Service (QOS) of jobs, or list jobs with the given QOS.
+  With ``-l`` the jobs with the QOS given by ``-q`` (default ``normal``) are listed, optionally only in the partition given by ``-p``.
+  Otherwise the jobs given are set to the QOS given by ``-q`` (default ``normal``), and their status is printed.
+  The jobs may be given as separate arguments or as comma-separated lists.
+  The jobid of a job array (the ``ArrayJobID``) sets the QOS of all the jobs of the array.
+  ```
+  jobqos -l [-q QOS] [-p partition]
+  jobqos [-q QOS] job [jobs ...]
+  ```
 
 * [jobnice](jobnice) Add nice level to jobs, or list jobs with non-zero nice level.
 
 * [jobtimelimit](jobtimelimit) Update timelimit of job(s).
+  The jobs may be given as separate arguments or as comma-separated lists, and their status is printed before and after the update.
+  ```
+  jobtimelimit -t timelimit job [jobs ...]
+  ```
 
 * [joblist](joblist) Handy utility for converting jobids to a comma-separated list when the input may be separated by spaces or in a multi-line file.
 

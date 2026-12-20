@@ -1,6 +1,11 @@
 Date: 20 December 2026
 ----------------------
 
+jobqos, jobtimelimit:
+
+* The jobs may now be given as separate arguments: the space-separated jobs were rejected as not looking
+  like jobids. The jobs are given to "scontrol update" as one comma-separated list.
+
 sbadjobs:
 
 * The squeue fields are now given with "squeue -O", since an SQUEUE_FORMAT in the environment took precedence

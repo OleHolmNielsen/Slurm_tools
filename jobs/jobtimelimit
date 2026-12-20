@@ -25,7 +25,9 @@ shift $((OPTIND-1))
 
 if test -n "$timelimit"
 then
+	# The jobs may be given as separate arguments and/or as comma-separated lists: make a comma-separated list
 	JOBLIST="$*"
+	JOBLIST=${JOBLIST// /,}
 	if test -z "$JOBLIST"
 	then
 		echo ERROR: $0: No job list provided
@@ -39,14 +41,11 @@ then
 	fi
 	echo Job list: $JOBLIST
 	echo Current job status:
-	squeue -O "$SQUEUE_FORMAT" -j `echo $JOBLIST | sed 's/ /,/g'`
-	# Change timelimit of jobs
-	for j in $JOBLIST
-	do
-		scontrol update jobid=$j timelimit=$timelimit
-	done
+	squeue -O "$SQUEUE_FORMAT" -j $JOBLIST
+	# Change timelimit of jobs (scontrol accepts a comma-separated list of jobs)
+	scontrol update jobid=$JOBLIST timelimit=$timelimit
 	echo New job status:
-	squeue -O "$SQUEUE_FORMAT" -j `echo $JOBLIST | sed 's/ /,/g'`
+	squeue -O "$SQUEUE_FORMAT" -j $JOBLIST
 else
 	echo "ERROR: timelimit must be specified"
 	$0 -h
