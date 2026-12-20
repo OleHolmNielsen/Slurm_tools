@@ -65,6 +65,12 @@ The scripts with a **documentation** link have their own page with the details a
 
 * [jobmail](jobmail) Slurm ```MailProg``` which adds a ```jobeff``` job efficiency report to the E-mail notifications from ``slurmctld``
   when a job has ended (a ``jobarrayeff`` report in the summary mail of a job array).
+  Other notifications (such as when a job begins) are sent unchanged, and for arrays of more than 50 jobs
+  only the summary of the ``jobarrayeff`` report is included.
+  Install ``jobmail``, ``jobeff`` and ``jobarrayeff`` in ``/usr/local/bin`` and configure in ``slurm.conf``:
+  ```
+  MailProg=/usr/local/bin/jobmail
+  ```
   **[Documentation and installation](jobmail.md)**
 
 These are drop-in alternatives to the ``smail`` and ``seff`` scripts available from the ``slurm-contribs`` package.
