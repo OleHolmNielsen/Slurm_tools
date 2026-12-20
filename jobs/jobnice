@@ -9,7 +9,7 @@ function usage()
 	cat <<EOF
 Usage:
 Listing:
-$0 -l | -p partition [-u username]
+$0 -l [-p partition] [-u username]
 Setting:
 $0 [-d] [-n nice-value] [-f jobfile | -u username [ -p partition] | job [,jobs...] ]
 where:
@@ -107,12 +107,31 @@ then
 		# Update jobs of a username and optionally partition (ignore job list arguments)
 		JOBFILE=`mktemp`
 		squeue $userselect $partition -t Pending -O JobID -h > $JOBFILE
+		if [[ ! -s $JOBFILE ]]
+		then
+			rm -f $JOBFILE
+			echo "There are no pending jobs of the selected user and partition"
+			exit 0
+		fi
 		JOBLIST="`$JOBLISTFORMAT -f $JOBFILE`"
+		status=$?
 		rm -f $JOBFILE
+		if [[ $status -ne 0 ]]
+		then
+			echo "The $JOBLISTFORMAT script returned an error on this job list:"
+			echo "$JOBLIST"
+			exit 1
+		fi
 	elif [[ -n "$partition" ]]
 	then
 		# It would make no sense to increase the nice value for all jobs in a partition
 		echo "ERROR: The partition name must be specified together with a username"
+		usage
+		exit 1
+	fi
+	if [[ -z "$JOBLIST" ]]
+	then
+		echo "ERROR: No jobs were given"
 		usage
 		exit 1
 	fi

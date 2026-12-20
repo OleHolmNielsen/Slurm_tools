@@ -100,6 +100,17 @@ otherwise GPU and energy accounting will be absent from the reports.
   ```
 
 * [jobnice](jobnice) Add nice level to jobs, or list jobs with non-zero nice level.
+  With ``-l`` the jobs with a non-zero nice value are listed, optionally only of the partition (``-p``) and user (``-u``).
+  Otherwise the nice value given by ``-n`` (default -50000, which raises the priority) is set for the jobs given as arguments,
+  for the jobs in a file (``-f``), or for all pending jobs of a user (``-u``), optionally only in a partition (``-p``).
+  With ``-d`` (dry run) the jobs are only shown and nothing is changed.
+  The ``bf_min_prio_reserve`` value of ``SchedulerParameters`` is printed, since the backfill scheduler
+  only reserves resources for pending jobs with at least this priority.
+  Requires the [joblist](joblist) script in the ``PATH``.
+  ```
+  jobnice -l [-p partition] [-u username]
+  jobnice [-d] [-n nice-value] [-f jobfile | -u username [-p partition] | job [,jobs...]]
+  ```
 
 * [jobtimelimit](jobtimelimit) Update timelimit of job(s).
   The jobs may be given as separate arguments or as comma-separated lists, and their status is printed before and after the update.

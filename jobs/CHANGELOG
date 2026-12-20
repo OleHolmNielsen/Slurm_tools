@@ -1,6 +1,15 @@
 Date: 20 December 2026
 ----------------------
 
+jobnice:
+
+* Print an error and the usage if no jobs are given, in stead of running "scontrol update" with an empty job list.
+
+* With -u, if the user has no pending jobs, print this and exit, in stead of running "scontrol update"
+  with the error message of the joblist script as the job list. Check the exit status of joblist.
+
+* The usage of listing is "jobnice -l [-p partition] [-u username]": -p without -l is not a listing.
+
 jobqos, jobtimelimit:
 
 * The jobs may now be given as separate arguments: the space-separated jobs were rejected as not looking
