@@ -119,6 +119,13 @@ otherwise GPU and energy accounting will be absent from the reports.
   of ``MaxJobCount`` in ``slurm.conf``, and otherwise nothing is printed, so it may be run from ``crontab`` (see below).
 
 * [schedjobs](schedjobs) Stop or start job scheduling in ALL Slurm partitions.
+  This sets the partitions' state to DOWN or UP (``scontrol update PartitionName=... State=...``),
+  for example to prevent jobs from starting during a maintenance window (see the [Slurm FAQ](https://slurm.schedmd.com/faq.html#stop_sched)).
+  In a DOWN partition jobs may still be submitted and running jobs continue, but no new jobs are started.
+  With ``-p`` only the given partitions are changed. The state DOWN is reset when ``slurmctld`` is restarted.
+  ```
+  schedjobs [-p partition1[,partition2],...] down|up
+  ```
 
 Usage
 -----
