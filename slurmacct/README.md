@@ -24,7 +24,7 @@ The tools are:
   ```
 
 * [jobacctstats](jobacctstats) Print one line per job from the Slurm accounting records, as a Tab-separated .csv file
-  for other statistics tools.
+  for other statistics tools. Each job is identified by its raw JobID (``JobIDRaw``), which is unique also for the jobs of a job array.
   **[Documentation](jobacctstats.md)**
   ```
   jobacctstats [-s Start_time -e End_time | -c | -w | -m monthyear] [-p partition(s)]
