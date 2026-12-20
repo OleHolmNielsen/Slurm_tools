@@ -61,6 +61,7 @@ done
 # Array jobs have an ArrayTaskID, while jobs which are not array jobs have N/A.
 # JobArrayID is the JobID of -o %i (1234_5, or 1234_[5-30] for pending jobs), even though the
 # squeue man page describes it as the base job ID (which is ArrayJobID).
+# This has been reported in https://support.schedmd.com/show_bug.cgi?id=26240
 # The JobID column is as wide as the longest JobID, as a fixed field width would truncate long ranges.
 if [ $list -eq 1 ]
 then

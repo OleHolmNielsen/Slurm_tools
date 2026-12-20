@@ -44,3 +44,4 @@ With ``-l``:
 The job ID of ``-o %i`` (``1234_5``, or ``1234_[5-30]`` for pending jobs) is the ``-O`` field ``JobArrayID``,
 although the ``squeue`` man page describes ``JobArrayID`` as the base job ID of the array
 (that is the field ``ArrayJobID``, which is ``-o %F``).
+This has been reported in SchedMD [ticket 26240](https://support.schedmd.com/show_bug.cgi?id=26240).
