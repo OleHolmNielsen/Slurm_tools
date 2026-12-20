@@ -15,6 +15,9 @@ The scripts with a **documentation** link have their own page with the details a
 
 * [showarrays](showarrays) List the job arrays in the queue, one line per array with the number of its jobs
   running, pending and in other states.
+  With ``-l`` the array jobs are listed (pending jobs as ranges such as ``1234_[5-30]``), and with ``-s`` the arrays
+  are sorted by their number of pending jobs. ``-u`` and ``-a`` select your own job arrays or those of your default account
+  (or of the given users or accounts).
   **[Documentation](showarrays.md)**
   ```
   showarrays [-h | -l | -s | -u [user] | -a [account]] [squeue-options]
