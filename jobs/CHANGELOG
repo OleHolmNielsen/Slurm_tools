@@ -9,6 +9,18 @@ showarrays:
 * With -l the JOBID column is as wide as the longest job ID, so long ranges of pending jobs such as
   1234_[16-63%12] are no longer truncated.
 
+jobarrayeff:
+
+* Fixed the CPU efficiency of running array jobs, which was about twice the true value.
+  The last array job to start has the ArrayJobID as its raw job ID, and for that ID sstat lists
+  the steps of all the running jobs of the array, so their steps were counted twice.
+  Now each step is counted once.
+
+jobeff:
+
+* Fixed the CPU usage and energy of the last array job to start (whose raw job ID is the ArrayJobID):
+  sstat gave the steps of all the running jobs of the array. Now only the job's own steps are used.
+
 Date: 19 December 2026
 ----------------------
 

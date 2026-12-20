@@ -340,6 +340,10 @@ fi
 	}
 	queued && $1 !~ /\./ && $3 == "PENDING" { next }	# Already listed from squeue
 	$1 == "sstat" {			# A running step of an array job, by the raw job ID: add its memory and CPU time.
+		# Count each step once: the last array job to start has the ArrayJobID as its raw job ID,
+		# and for that ID sstat lists the steps of all the running jobs of the array.
+		if ($2 in sstat_step) next
+		sstat_step[$2]
 		split($2, a, "."); job = raw2job[a[1]]
 		if (job == "") next
 		sstat_ok[job]

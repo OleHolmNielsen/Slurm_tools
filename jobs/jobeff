@@ -228,9 +228,14 @@ esac
 # Usage data of the job steps: step_usage [--noconvert] -o FIELDS
 # sacct has the data of steps that have ended. For a running job, sstat adds the
 # steps still running (sstat lists them by the raw job ID, also for array jobs).
+# The last array job to start has the ArrayJobID as its raw job ID, and for that ID sstat lists
+# the steps of all the running jobs of the array, so only the steps of the raw job ID are kept.
+function sstat_steps() {
+	sstat -P -n -a -j "$raw_id" "$@" 2>/dev/null | awk -F'|' -v id="$raw_id" 'index($1, id ".") == 1'
+}
 function step_usage() {
 	sacct -P -n -j "$jobid" "$@" 2>/dev/null
-	[ $running -eq 1 ] && sstat -P -n -a -j "$raw_id" "$@" 2>/dev/null
+	[ $running -eq 1 ] && sstat_steps "$@"
 }
 
 # The step fields from sacct: JobID and the last fields after the job fields.
@@ -242,7 +247,7 @@ steps=$(awk -F'|' -v OFS='|' -v n=$(( $(tr -cd , <<< "$job_fields" | wc -c) + 1 
 running_steps=""
 if [ $running -eq 1 ]
 then
-	running_steps=$(sstat -P -n -a --noconvert -j "$raw_id" -o $step_fields,ConsumedEnergyRaw 2>/dev/null)
+	running_steps=$(sstat_steps --noconvert -o $step_fields,ConsumedEnergyRaw)
 	energy=$(awk -F'|' -v e="${energy:-0}" -v max=$max_energy '$5 > e && $5 <= max { e = $5 } END { printf "%.0f", e }' <<< "$running_steps")
 	running_steps=$(cut -s -d'|' -f1-4 <<< "$running_steps")
 fi
