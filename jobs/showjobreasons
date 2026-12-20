@@ -13,15 +13,18 @@
 # A job that previously had a reason may temporarily revert to 'None' until it is reprocessed.
 # This may occur if the scheduler has not yet evaluated the job in the latest backfill cycle.
 # See https://slurm.schedmd.com/job_reason_codes.html
+# The fields are separated by "|" (without padding), as a Reason may contain spaces.
+# The pending jobs are counted per user, account, partition, CPUs, nodes and reason (uniq -c),
+# and then summed per user, account, partition and reason (awk).
 tempfile=`mktemp`
-squeue $@ -h -t pending -O "Username,Account,Partition: ,MaxCPUs,MaxNodes,Reason: " | sort | uniq -c -w 20 > $tempfile
-if [[ -n "`grep None $tempfile`" ]]
+squeue "$@" -h -t pending -O "Username:|,Account:|,Partition:|,MaxCPUs:|,MaxNodes:|,Reason:" | sort | uniq -c > $tempfile
+if grep -q '|None$' $tempfile
 then
 	echo "Notice: Reasons of None means that the scheduler is evaluating jobs."
 	echo "Sleep 10 seconds and then repeat..."
 	rm -f $tempfile
 	sleep 10
-	exec $0 $@
+	exec "$0" "$@"
 fi
 
 cat $tempfile | awk '
@@ -36,25 +39,45 @@ BEGIN {
 		cores[p] = $5
 		idlecores[p] = $6
 	}
-	fmt="%8s %8s \t%12.12s\t%-27.27s %5s %5s %5s %5s %5s %s\n"
+	# The Reason is not truncated, as some reasons are long sentences
+	fmt="%8s %8s \t%12.12s\t%-27s %5s %5s %5s %5s %5s %s\n"
 	printf(fmt, "User", "Account", "Partition", "Reason", "#Jobs", "Nodes", "Idle", "Cpus", "Idle", "Full-name")
 }
 {
-	jobcount=$1	# The jobcount comes from "uniq -c"
-	username=$2
-	account=$3
-	p=$4
-	numcpus=$5
-	numnodes=$6
-	reason=$7
-	if (reason !~ "Priority" && reason !~ "Resources" && reason !~ "Dependency") {
-		# First get the user full name
+	jobcount=$1	# The jobcount comes from "uniq -c", followed by the "|" separated squeue fields
+	line=$0
+	sub(/^ *[0-9]+ /, "", line)
+	split(line, f, "|")
+	username=f[1]
+	account=f[2]
+	p=f[3]
+	numcpus=f[4]
+	numnodes=f[5]
+	reason=f[6]
+	# Skip the normal reasons (exact matches, so that for example DependencyNeverSatisfied is shown)
+	if (reason == "Priority" || reason == "Resources" || reason == "Dependency") next
+	# Sum the jobs, nodes and CPUs per user, account, partition and reason (in the sorted order of the input)
+	key = username SUBSEP account SUBSEP p SUBSEP reason
+	if (!(key in jobs)) order[++nkeys] = key
+	jobs[key] += jobcount
+	jobnodes[key] += numnodes*jobcount
+	jobcpus[key] += numcpus*jobcount
+}
+END {
+	for (i = 1; i <= nkeys; i++) {
+		key = order[i]
+		split(key, k, SUBSEP)
+		username = k[1]; account = k[2]; p = k[3]; reason = k[4]
+		# Get the user full name
+		fullname = ""
 		COMMAND="getent passwd " username
-		COMMAND | getline
-		split($0,b,":")	 # Full name b[5] of this username (b[1])
+		if ((COMMAND | getline pwline) > 0) {
+			split(pwline, b, ":")	# Full name b[5] of this username (b[1])
+			fullname = b[5]
+		}
 		close(COMMAND)
-		printf(fmt, username, account, p, reason, jobcount,
-			numnodes*jobcount, idlenodes[p], numcpus*jobcount, idlecores[p], b[5])
+		printf(fmt, username, account, p, reason, jobs[key],
+			jobnodes[key], idlenodes[p], jobcpus[key], idlecores[p], fullname)
 	}
 }'
 

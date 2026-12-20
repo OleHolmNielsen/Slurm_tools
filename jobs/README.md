@@ -33,6 +33,14 @@ The scripts with a **documentation** link have their own page with the details a
   ```
 
 * [showjobreasons](showjobreasons) Show list of non-resource reasons for pending jobs, such as AssocGrpCpuLimit and AssocGrpNodeLimit.
+  One line per user, account, partition and reason, with the number of jobs, their nodes and CPUs
+  compared with the idle nodes and cores of the partition, and the user's full name.
+  The normal reasons ``Priority``, ``Resources`` and ``Dependency`` are omitted.
+  Any options such as ``-p partition`` are given to ``squeue``.
+  Requires [showpartitions](../partitions/) in the PATH.
+  ```
+  showjobreasons [squeue-options]
+  ```
 
 ### Job efficiency reports
 

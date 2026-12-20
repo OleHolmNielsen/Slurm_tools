@@ -1,6 +1,18 @@
 Date: 20 December 2026
 ----------------------
 
+showjobreasons:
+
+* The pending jobs are now counted per user, account, partition and reason. Before, "uniq -c -w 20" only
+  compared the user name, so all pending jobs of a user were reported in one line under the reason of the
+  first of them, and a user whose first jobs had the reason Priority, Resources or Dependency was omitted.
+
+* Reasons which contain spaces (such as "Exceeded maximum node limit during topology allocation")
+  are now printed in full, and the Reason column is no longer truncated.
+
+* Only the exact reasons Priority, Resources and Dependency are omitted, so that for example
+  DependencyNeverSatisfied is shown.
+
 showarrays:
 
 * The squeue output fields are given with the field names of squeue -O instead of the letters of squeue -o.
