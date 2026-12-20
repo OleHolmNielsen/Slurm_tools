@@ -253,7 +253,9 @@ BEGIN {
 	}
 }'
 
-squeue $all_partitions $partition $qoslist -h -O "UserName,Account,State:10 ,NumNodes:6 ,NumCPUs:6 ,Partition,Reason,tres-alloc:" | awk '
+# The fields are separated by "|" (without padding), since a partition list or a job reason may be long
+# or contain spaces (such as "a100el9,h200el9,sm3090el9" or "Exceeded maximum node limit ...")
+squeue $all_partitions $partition $qoslist -h -O "UserName:|,Account:|,State:|,NumNodes:|,NumCPUs:|,Partition:|,Reason:|,tres-alloc:" | awk '
 BEGIN {
 	uname=ENVIRON["username"]
 	gname=ENVIRON["account"]
@@ -300,7 +302,7 @@ BEGIN {
 		delete array
 	}
 	close(command)
-	FS=" "	# Reset the Field Separatator to space for the input file
+	FS="|"	# The Field Separator of the squeue job list is also |
 
 	if (errorexit != 0) exit errorexit	# Will jump to END section
 }
@@ -315,7 +317,7 @@ BEGIN {
 	partition=$6
 	reason=$7
 	TresAlloc=$8
-	if (userselect > 0 && uname !~ userid) next	# Select specified username only
+	if (userselect > 0 && uname != userid) next	# Select specified username only (exact match)
 	userlist[userid][account] = userid
 	accountlist[userid][account] = account
 	if (cpulimits[userid][account] == "") cpulimits[userid][account]	= "Inf"	# The default CPU limit
