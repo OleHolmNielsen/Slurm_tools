@@ -16,7 +16,8 @@ then
 fi
 
 # Identify any root-only partitions (see slurm.conf man-page)
-export root_partitions="`sinfo --all --noheader -o "%P %r" | grep yes | awk '{printf("%s,", $2)}'`"
+# The %r column is "yes" for root-only partitions, and the default partition name has a trailing "*"
+export root_partitions="`sinfo --all --noheader -o "%P %r" | awk '$2 == "yes" {sub(/\*$/, "", $1); printf("%s,", $1)}'`"
 
 if test -n "$root_partitions"
 then

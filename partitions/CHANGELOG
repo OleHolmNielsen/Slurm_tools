@@ -1,3 +1,12 @@
+Date: 20 December 2026
+----------------------
+
+showhidden:
+
+* Bug fix: The root-only partitions were listed as "yes" (the root-only column in place of the partition name),
+  and "sinfo -p yes," was run. Now the partition names are listed, without the "*" of the default partition,
+  and only the partitions whose root-only column is exactly "yes".
+
 Date: 19 December 2026
 ----------------------
 
