@@ -115,6 +115,8 @@ otherwise GPU and energy accounting will be absent from the reports.
   ```
 
 * [warn_maxjobs](warn_maxjobs) Issue warnings about the number of Slurm jobs approaching MaxJobCount.
+  A warning is printed if the number of jobs in the queue exceeds 80% (the ``maxjobpercent`` variable in the script)
+  of ``MaxJobCount`` in ``slurm.conf``, and otherwise nothing is printed, so it may be run from ``crontab`` (see below).
 
 * [schedjobs](schedjobs) Stop or start job scheduling in ALL Slurm partitions.
 
