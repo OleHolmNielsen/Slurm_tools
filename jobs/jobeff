@@ -189,6 +189,18 @@ then
 fi
 # Keep only the parsable lines (skipping any warnings from sacct).
 sacct_data=$(awk -F'|' 'NF > 1' <<< "$sacct_data")
+# The last array job to start has the ArrayJobID as its raw JobID (also in its SLURM_JOB_ID),
+# but for that ID sacct lists all the jobs of the array. Keep only the job with that raw JobID
+# and its steps, and use its JobID (such as 1234_5) from here on, as in the sacct calls below.
+if [[ $jobid =~ ^[0-9]+$ ]] && [ "$(awk -F'|' '$1 !~ /\./' <<< "$sacct_data" | wc -l)" -gt 1 ]
+then
+	own=$(awk -F'|' -v id="$jobid" '$2 == id || index($2, id ".") == 1' <<< "$sacct_data")
+	if [ -n "$own" ]
+	then
+		sacct_data=$own
+		jobid=$(awk -F'|' '$1 !~ /\./ { print $1; exit }' <<< "$own")
+	fi
+fi
 job=$(awk -F'|' '$1 !~ /\./' <<< "$sacct_data" | head -1)
 if [ -z "$job" ]
 then

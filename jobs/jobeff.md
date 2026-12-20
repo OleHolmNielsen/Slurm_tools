@@ -24,6 +24,10 @@ for example ``jobeff 11293137`` or ``jobeff s8FXM7QBF5ED00``, provided that the 
 Inside a Slurm job the argument can be omitted, since ``jobeff`` then reads the job ID from ``SLURM_JOB_ID``.
 An explicit ``Jobid`` or SLUID takes precedence. If none is given, an error message is printed and the exit code is 1.
 
+For a job array, the ``ArrayJobID`` (such as ``1234``) is also the raw ``Jobid`` of the last array job to start
+(and its ``SLURM_JOB_ID``), so ``jobeff 1234`` reports that job (such as ``1234_35``), not the whole array.
+Use [jobarrayeff](jobarrayeff.md) for a summary of all jobs of the array.
+
 ## The report
 
 The job efficiency data are read from the Slurm database with ``sacct``.

@@ -21,6 +21,10 @@ jobeff:
 * Fixed the CPU usage and energy of the last array job to start (whose raw job ID is the ArrayJobID):
   sstat gave the steps of all the running jobs of the array. Now only the job's own steps are used.
 
+* The ArrayJobID is also the raw JobID (and SLURM_JOB_ID) of the last array job to start, but for that ID
+  sacct lists all the jobs of the array, so jobeff reported the first array job instead.
+  Now jobeff reports the job with that raw JobID, also when run without an argument inside that job.
+
 Date: 19 December 2026
 ----------------------
 
