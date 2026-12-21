@@ -1,3 +1,19 @@
+Date: 21 December 2026
+----------------------
+
+jobeff:
+
+* The GPU utilization and GPU memory of a running job are shown again: since the change of 20 December
+  (counting each running step once), all sstat lines of the GPU query were dropped, so they were shown as n/a.
+
+jobeff, jobarrayeff:
+
+* slurmd gives the CPU, memory and GPU usage of running jobs (sstat) only to the job owner, root and
+  the SlurmUser, and refuses other users with "Invalid user id". This is now detected, and a warning
+  about the missing access is printed in stead of the note that sstat must contact slurmd on the
+  compute nodes. jobeff leaves out the usage lines and shows the allocated memory, and jobarrayeff
+  shows the running jobs as n/a in the table.
+
 Date: 20 December 2026
 ----------------------
 
