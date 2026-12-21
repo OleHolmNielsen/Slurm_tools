@@ -134,16 +134,40 @@ cipher="-I 17"
 fallbackcipher=""
 driver="-D LAN_2_0"
 timeout="--session-timeout=2000"	# Set IPMI timeout to 2000 milliseconds
-consolidate="--consolidate-output"	# Consolidated node output
+prefix="--always-prefix"		# Prefix each output line by the BMC name (also for a single BMC)
 
-# First try cipher suite 17 with a fallback to 3 (for HPE and SuperMicro BMCs)
-tempfile=`mktemp`
-ipmipower $driver $cipher --username=$IPMI_USER --password=$IPMI_PASSWORD $timeout $consolidate --hostname=$bmclist $action > $tempfile 2>&1
-if [ $? -eq 0 ]
+# Run ipmipower with the cipher suite option $1 on the BMC list $2.
+# Print the results with the BMCs folded for each result (like the ipmipower --consolidate-output option),
+# and set "failed" to the BMCs which did not succeed (the result is "ok", or "on"/"off" for --stat).
+function run_ipmipower() {
+	local cipheropt="$1" hosts="$2" output result okhosts
+	output="`ipmipower $driver $cipheropt --username=$IPMI_USER --password=$IPMI_PASSWORD $timeout $prefix --hostname=$hosts $action 2>&1`"
+	echo "$output" | sed -n 's/^[^:]*: //p' | sort -u | while IFS= read -r result
+	do
+		echo "`echo "$output" | awk -v r="$result" '{h=$0; sub(/: .*/, "", h); sub(/^[^:]*: /, ""); if ($0 == r) print h}' | nodeset --fold`: $result"
+	done
+	# Print any lines without a BMC name prefix (such as ipmipower errors)
+	echo "$output" | grep -v ': ' 
+	okhosts="`echo "$output" | awk '/: (ok|on|off)$/ {sub(/: .*/, ""); print}' | nodeset --fold`"
+	if [[ -n "$okhosts" ]]
+	then
+		failed="`nodeset --fold $hosts -x $okhosts`"
+	else
+		failed="$hosts"
+	fi
+}
+
+# First try cipher suite 17, and then retry only the BMCs which failed with the fallback cipher suite
+# (for HPE and SuperMicro BMCs).  The BMCs which succeeded must not get the action again
+# (a power cycle or reset would be repeated).
+run_ipmipower "$cipher" "$bmclist"
+if [[ -n "$failed" ]]
 then
-	cat $tempfile
-else
-	cat $tempfile
-	ipmipower $driver $fallbackcipher --username=$IPMI_USER --password=$IPMI_PASSWORD $timeout $consolidate --hostname=$bmclist $action
+	echo "Retry with the fallback cipher suite \"$fallbackcipher\" on the BMCs which failed: $failed"
+	run_ipmipower "$fallbackcipher" "$failed"
+	if [[ -n "$failed" ]]
+	then
+		echo "ERROR: The IPMI action failed on the BMCs: $failed"
+		exit 1
+	fi
 fi
-rm -f $tempfile
