@@ -3,6 +3,8 @@
 # Show list of Slurm reasons for jobs that are in a pending state.
 # Only job reasons other than "Priority", "Resources" and "Dependency" are shown.
 # Any command options such as "-p partition" are added to the squeue command.
+# Reasons longer than the Reason column (sentences such as "Nodes required for job are DOWN, ...")
+# are printed as numbered notes below the table.
 # Author: Ole.H.Nielsen@fysik.dtu.dk
 # Homepage: https://github.com/OleHolmNielsen/Slurm_tools/
 
@@ -27,21 +29,14 @@ then
 	exec "$0" "$@"
 fi
 
-cat $tempfile | awk '
+cat $tempfile | awk -v reasonwidth=31 -v notewidth=100 '
 BEGIN {
 	# Collect partition information using the "showpartitions" script from this project
 	while (("showpartitions -n" | getline) > 0) {
 		p = $1	# Partition name
-		len = length(p)	 # Length of partition name string
-		if (len > plen) plen = len    # Calculate maximum string length
-		nodes[p] = $3
 		idlenodes[p] = $4
-		cores[p] = $5
 		idlecores[p] = $6
 	}
-	# The Reason is not truncated, as some reasons are long sentences
-	fmt="%8s %8s \t%12.12s\t%-27s %5s %5s %5s %5s %5s %s\n"
-	printf(fmt, "User", "Account", "Partition", "Reason", "#Jobs", "Nodes", "Idle", "Cpus", "Idle", "Full-name")
 }
 {
 	jobcount=$1	# The jobcount comes from "uniq -c", followed by the "|" separated squeue fields
@@ -63,11 +58,63 @@ BEGIN {
 	jobnodes[key] += numnodes*jobcount
 	jobcpus[key] += numcpus*jobcount
 }
+# The idle nodes and cores of a job submitted to several partitions (such as "a100el9,h200el9"):
+# the nodes of the partitions are counted once each, as partitions may share nodes.
+# The nodes are idle if their state is idle (also idle~ etc.), as in showpartitions.
+function idle_multi(plist,   cmd, a, cpus, seen) {
+	idlenodes[plist] = idlecores[plist] = 0
+	cmd = "sinfo -h -N -p " plist " -O NodeList:\\|,StateLong:\\|,CPUsState:\\|"
+	while ((cmd | getline) > 0) {
+		split($0, a, "|")
+		if (a[1] in seen) continue
+		seen[a[1]]
+		if (a[2] ~ /^idle/) idlenodes[plist]++
+		split(a[3], cpus, "/")		# CPU states A/I/O/T: the idle cores
+		idlecores[plist] += cpus[2]
+	}
+	close(cmd)
+}
+# Print a note "Note N: text", wrapped at word boundaries at notewidth characters
+# and with the continuation lines indented under the text.
+function print_note(n, text,   label, indent, words, nw, i, line) {
+	label = sprintf("Note %d: ", n)
+	indent = sprintf("%" length(label) "s", "")
+	nw = split(text, words, " ")
+	line = label words[1]
+	for (i = 2; i <= nw; i++) {
+		if (length(line) + 1 + length(words[i]) > notewidth) {
+			print line
+			line = indent words[i]
+		} else
+			line = line " " words[i]
+	}
+	print line
+}
 END {
+	# The column widths of the user, account and partition names are the longest names printed.
+	uw = length("User"); aw = length("Account"); pw = length("Partition")
+	for (i = 1; i <= nkeys; i++) {
+		split(order[i], k, SUBSEP)
+		if (length(k[1]) > uw) uw = length(k[1])
+		if (length(k[2]) > aw) aw = length(k[2])
+		if (length(k[3]) > pw) pw = length(k[3])
+	}
+	fmt = "%" uw "s %" aw "s  %-" pw "s  %-" reasonwidth "s %5s %5s %5s %5s %5s %s\n"
+	printf(fmt, "User", "Account", "Partition", "Reason", "#Jobs", "Nodes", "Idle", "Cpus", "Idle", "Full-name")
 	for (i = 1; i <= nkeys; i++) {
 		key = order[i]
 		split(key, k, SUBSEP)
 		username = k[1]; account = k[2]; p = k[3]; reason = k[4]
+		if (index(p, ",") > 0 && !(p in idlenodes)) idle_multi(p)
+		# Reasons longer than the column (sentences such as "Nodes required for job are DOWN, ...")
+		# are printed as notes below the table, one note per distinct reason.
+		if (length(reason) > reasonwidth) {
+			if (!(reason in note)) {
+				note[reason] = ++nnotes
+				notetext[nnotes] = reason
+			}
+			reason = "See note " note[reason]
+		}
 		# Get the user full name
 		fullname = ""
 		COMMAND="getent passwd " username
@@ -79,6 +126,8 @@ END {
 		printf(fmt, username, account, p, reason, jobs[key],
 			jobnodes[key], idlenodes[p], jobcpus[key], idlecores[p], fullname)
 	}
+	if (nnotes > 0) print ""
+	for (n = 1; n <= nnotes; n++) print_note(n, notetext[n])
 }'
 
 rm -f $tempfile

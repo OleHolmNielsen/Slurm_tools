@@ -14,6 +14,16 @@ jobeff, jobarrayeff:
   compute nodes. jobeff leaves out the usage lines and shows the allocated memory, and jobarrayeff
   shows the running jobs as n/a in the table.
 
+showjobreasons:
+
+* Reasons longer than the Reason column (31 characters), which are sentences such as "Nodes required for job
+  are DOWN, DRAINED or reserved for jobs in higher priority partitions", are printed as "See note N" with
+  numbered notes below the table, so that they no longer disturb the alignment of the columns.
+
+* The partition names are no longer truncated to 12 characters, and the widths of the User, Account and
+  Partition columns are those of the longest names. For jobs submitted to several partitions, the idle nodes
+  and cores of all these partitions are shown (they were empty).
+
 Date: 20 December 2026
 ----------------------
 
