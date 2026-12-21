@@ -121,7 +121,7 @@ then
 	DATE=`date +'%b %d %T'`
 	echo "$DATE Invoked $0" by `id $USER`
 	# Display $action in UPPER case (see the bash man-page under Case modification)
-	echo "$DATE POWER ${action^^} the IPMI based nodelist $nodelist ($nodecount nodes)" 
+	echo "$DATE POWER ${action^^} the IPMI based nodelist $nodelist ($nodecount nodes)"
 fi
 
 #
@@ -147,7 +147,7 @@ function run_ipmipower() {
 		echo "`echo "$output" | awk -v r="$result" '{h=$0; sub(/: .*/, "", h); sub(/^[^:]*: /, ""); if ($0 == r) print h}' | nodeset --fold`: $result"
 	done
 	# Print any lines without a BMC name prefix (such as ipmipower errors)
-	echo "$output" | grep -v ': ' 
+	echo "$output" | grep -v ': '
 	okhosts="`echo "$output" | awk '/: (ok|on|off)$/ {sub(/: .*/, ""); print}' | nodeset --fold`"
 	if [[ -n "$okhosts" ]]
 	then
