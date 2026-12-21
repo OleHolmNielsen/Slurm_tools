@@ -34,6 +34,8 @@ The job efficiency data are read from the Slurm database with ``sacct``.
 For a running job, the statistics so far are printed, and the job steps still running are read with ``sstat``.
 ``sstat`` contacts ``slurmd`` on the compute nodes, which may not be reachable from a login node:
 if ``sstat`` gives no data, the CPU, memory and GPU usage of a running job are shown as ``n/a``, with a note.
+``slurmd`` gives the usage of a running job only to the job owner, ``root`` and the ``SlurmUser``:
+for other users the usage is left out of the report, with a warning.
 For the last array job to start, whose raw ``Jobid`` is the ``ArrayJobID``, ``sstat`` lists the steps
 of all the running jobs of the array, so ``jobeff`` uses only the steps of the job itself.
 The report contains:

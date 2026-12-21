@@ -268,8 +268,14 @@ fi
 # A running job always has running steps (at least the batch or extern step), so if sstat gave
 # no data (it must contact slurmd on the compute nodes, which may not be reachable from a login node),
 # the CPU, memory and GPU usage so far are unknown and are shown as n/a.
-nodata=0
-[[ $running -eq 1 && -z $running_steps ]] && nodata=1
+# slurmd gives the statistics of running steps only to the job owner, root and SlurmUser,
+# and refuses others with "Invalid user id": then the usage is not shown at all (noaccess=1).
+nodata=0 noaccess=0
+if [[ $running -eq 1 && -z $running_steps ]]
+then
+	nodata=1
+	sstat -n -a -j "$raw_id" -o JobID 2>&1 >/dev/null | grep -q "Invalid user id" && noaccess=1
+fi
 
 if [ $debug -eq 1 ]
 then
@@ -307,8 +313,15 @@ field "Account" "${account:-n/a}"
 field "WorkDir" "${workdir:-n/a}"
 if [ $running -eq 1 ]
 then
-	field "State" "$state (statistics so far)"
-	if [ $nodata -eq 1 ]
+	if [ $noaccess -eq 1 ]
+	then
+		field "State" "$state"
+		field "Warning" "You have no access to the CPU, memory and GPU usage of this running job:"
+		field "" "only the job owner and the Slurm administrators can read it (with sstat)"
+	else
+		field "State" "$state (statistics so far)"
+	fi
+	if [[ $nodata -eq 1 && $noaccess -eq 0 ]]
 	then
 		field "Please note" "sstat gave no data for the running job steps, shown as n/a"
 		field "" "(sstat must contact slurmd on the compute nodes)"
@@ -337,7 +350,10 @@ for t in $(cut -s -d'|' -f2 <<< "$running_steps" | tres cpu); do
 	cputime=$((cputime + $(time2sec "$t")))
 done
 corewalltime=$((walltime * ncpus))
-if [ $nodata -eq 1 ]
+if [ $noaccess -eq 1 ]
+then
+	:	# No usage data (see the Warning above)
+elif [ $nodata -eq 1 ]
 then
 	field "CPU Utilized" "n/a"
 	field "CPU Efficiency" "n/a of $(time2str $corewalltime) core-walltime"
@@ -360,7 +376,10 @@ while IFS='|' read -r step tot max ave; do
 		task_ave=$(tres mem <<< "$ave")
 	fi
 done <<< "$steps"
-if [ $nodata -eq 1 ]
+if [ $noaccess -eq 1 ]
+then
+	:	# No usage data (see the Warning above)
+elif [ $nodata -eq 1 ]
 then
 	field "Memory Utilized" "n/a"
 else
@@ -383,7 +402,12 @@ then
 else
 	memeff="$(calc %.2f "$allocated ? $used / $allocated * 100 : 0")%"
 fi
-field "Memory Efficiency" "$memeff of $(bytes2str $allocated) allocated ($(bytes2str $((allocated / divisor)))/$per)"
+if [ $noaccess -eq 1 ]
+then
+	field "Memory allocated" "$(bytes2str $allocated) ($(bytes2str $((allocated / divisor)))/$per)"
+else
+	field "Memory Efficiency" "$memeff of $(bytes2str $allocated) allocated ($(bytes2str $((allocated / divisor)))/$per)"
+fi
 if [ $nodata -eq 0 ] && (( ${task_ave:-0} > 0 && ${task_max:-0} > task_ave ))
 then
 	field "Please note" "The task which had the largest memory consumption"
@@ -402,7 +426,10 @@ then
 	field "GPUs per node" "$(per_node $ngpus)${gpu_types:+ ($gpu_types)}"
 	field "GPU AllocTRES" "$alloc"
 fi
-if [[ $alloc == *gres/gpu* && $nodata -eq 1 ]]
+if [[ $alloc == *gres/gpu* && $noaccess -eq 1 ]]
+then
+	:	# No usage data (see the Warning above)
+elif [[ $alloc == *gres/gpu* && $nodata -eq 1 ]]
 then
 	field "GPU utilization" "n/a (per GPU, $gpus)"
 	field "GPU memory" "n/a ($gpus)"
