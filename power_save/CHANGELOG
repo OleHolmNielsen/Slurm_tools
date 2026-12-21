@@ -8,6 +8,9 @@ power_ipmi:
   Now only the BMCs which failed are retried with the fallback cipher suite. The results are still printed
   with the BMCs folded per result, and the script exits with an error if the action still failed on some BMCs.
 
+* The failures of the first attempt with cipher suite 17 (which always occur for HPE and SuperMicro BMCs)
+  are no longer printed, only the results of the retry. The new option -v (verbose) prints them as well.
+
 Date: 20 December 2026
 ----------------------
 

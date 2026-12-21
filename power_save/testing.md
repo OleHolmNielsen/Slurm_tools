@@ -23,13 +23,15 @@ First make sure that the IPMI power scripts are actually working by querying som
 as user *slurm* on the *slurmctld* server:
 ```
 [slurm@ctld ~]$ power_ipmi -q d004,d005,c190
-----------------
-d004b,d005b
-----------------
- on
-----------------
-c190b
-----------------
- off
+c190b: off
+d[004-005]b: on
 ```
 Here the nodes' BMC hostnames are being listed.
+The BMCs are first tried with the IPMI cipher suite 17, and the BMCs which fail are retried with the fallback cipher suite.
+The first attempt always fails for HPE and SuperMicro BMCs, so its failures are only printed with the ``-v`` (verbose) option:
+```
+[slurm@ctld ~]$ power_ipmi -q -v s001
+s001b: privilege level cannot be obtained for this user
+Retry with the fallback cipher suite "" on the BMCs which failed: s001b
+s001b: on
+```
