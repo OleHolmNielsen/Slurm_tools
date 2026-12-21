@@ -16,6 +16,7 @@
 # Define the node BMC DNS name: BMC DNS-name is the node name plus this suffix:
 BMC_SUFFIX="b"
 # For example: node c190 BMC has DNS name c190b
+# Nodes with another BMC suffix (such as c190-ilo for HPE iLO) can be given with the option -b suffix.
 
 # Logfile for IPMI suspend/resume actions
 # NOTE: Make sure this file is writable by SlurmUser
@@ -33,7 +34,7 @@ slurmuser="`scontrol show config | grep SlurmUser | awk '{split($3,a,"("); print
 function usage()
 {
 cat <<EOF
-Usage: $0 [-r|-s|-f|-c|-R|-q|-h] [-v] nodelist
+Usage: $0 [-r|-s|-f|-c|-R|-q|-h] [-v] [-b suffix] nodelist
 where the action is:
 	-r: Resume (start) nodes in nodelist
 	-s: Suspend (stop) nodes in nodelist
@@ -44,6 +45,8 @@ where the action is:
 	-h: Print this help information
 	-v: Verbose: also print the failures of the first attempt with cipher suite 17
 	    (these always occur for HPE and SuperMicro BMCs, which are retried with the fallback cipher suite)
+	-b suffix: The BMC DNS name is the node name plus this suffix (default: "$BMC_SUFFIX"),
+	    for example -b -ilo for HPE iLO BMCs named node-ilo. Use -b "" if the BMC has the node name.
 EOF
 }
 
@@ -51,7 +54,7 @@ EOF
 action=""
 logging=1
 verbose=0
-while getopts "rsfcRqhv" options; do
+while getopts "rsfcRqhvb:" options; do
 	case $options in
 		r )	action="--on --on-if-off"
 			;;
@@ -67,6 +70,8 @@ while getopts "rsfcRqhv" options; do
 			logging=0
 			;;
 		v )	verbose=1
+			;;
+		b )	BMC_SUFFIX="$OPTARG"
 			;;
 		h|? ) usage
 			exit 0;;

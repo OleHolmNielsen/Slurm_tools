@@ -13,6 +13,9 @@ power_ipmi:
 
 * The fallback cipher suite is now "-I 3" (for HPE and SuperMicro BMCs). It was empty, so ipmipower's default was used.
 
+* New option -b suffix: the BMC DNS name is the node name plus this suffix, in stead of BMC_SUFFIX in the script,
+  for example "-b -ilo" for HPE iLO BMCs named node-ilo.
+
 Date: 20 December 2026
 ----------------------
 

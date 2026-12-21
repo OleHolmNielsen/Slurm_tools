@@ -88,7 +88,7 @@ The scripts
 
 * [power_ipmi](power_ipmi) Resume, suspend, power off, power cycle, reset or query nodes with IPMI (FreeIPMI tools).
   ```
-  power_ipmi [-r|-s|-f|-c|-R|-q|-h] [-v] nodelist
+  power_ipmi [-r|-s|-f|-c|-R|-q|-h] [-v] [-b suffix] nodelist
   ```
 
 * [power_azure](power_azure) Resume or suspend (deallocate) Azure cloud nodes.
