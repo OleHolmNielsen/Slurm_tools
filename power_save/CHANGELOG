@@ -11,6 +11,8 @@ power_ipmi:
 * The failures of the first attempt with cipher suite 17 (which always occur for HPE and SuperMicro BMCs)
   are no longer printed, only the results of the retry. The new option -v (verbose) prints them as well.
 
+* The fallback cipher suite is now "-I 3" (for HPE and SuperMicro BMCs). It was empty, so ipmipower's default was used.
+
 Date: 20 December 2026
 ----------------------
 
