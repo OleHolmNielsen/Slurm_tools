@@ -135,8 +135,7 @@ fi
 # Specify the IPMI 2.0 cipher suite ID to use:
 # HPE and SuperMicro BMC only support "-I 3"
 cipher="-I 17"
-# fallbackcipher="-I 3"
-fallbackcipher=""
+fallbackcipher="-I 3"
 driver="-D LAN_2_0"
 timeout="--session-timeout=2000"	# Set IPMI timeout to 2000 milliseconds
 prefix="--always-prefix"		# Prefix each output line by the BMC name (also for a single BMC)

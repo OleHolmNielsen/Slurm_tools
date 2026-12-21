@@ -32,6 +32,6 @@ The first attempt always fails for HPE and SuperMicro BMCs, so its failures are 
 ```
 [slurm@ctld ~]$ power_ipmi -q -v s001
 s001b: privilege level cannot be obtained for this user
-Retry with the fallback cipher suite "" on the BMCs which failed: s001b
+Retry with the fallback cipher suite "-I 3" on the BMCs which failed: s001b
 s001b: on
 ```
