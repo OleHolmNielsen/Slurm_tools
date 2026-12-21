@@ -1,3 +1,13 @@
+Date: 21 December 2026
+----------------------
+
+power_ipmi:
+
+* Bug fix: If ipmipower with cipher suite 17 failed on any BMC, the action was repeated with the fallback
+  cipher suite on all BMCs, so a power cycle or reset was repeated on the BMCs which had already succeeded.
+  Now only the BMCs which failed are retried with the fallback cipher suite. The results are still printed
+  with the BMCs folded per result, and the script exits with an error if the action still failed on some BMCs.
+
 Date: 20 December 2026
 ----------------------
 
