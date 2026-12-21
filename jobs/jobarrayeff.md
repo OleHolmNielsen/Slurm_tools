@@ -56,6 +56,8 @@ The report contains:
   If no array job has started yet, the requested cores, memory and GPUs per job are shown.
 * Running jobs are shown as ``n/a`` if ``sstat`` gives no data for them:
   ``sstat`` contacts ``slurmd`` on the compute nodes, which may not be reachable from a login node.
+  ``slurmd`` gives the usage of running jobs only to the job owner, ``root`` and the ``SlurmUser``:
+  for other users a warning about this is printed.
   The last array job to start has the ``ArrayJobID`` as its raw ``Jobid``, and for that ID ``sstat`` lists the steps
   of all the running jobs of the array, so ``jobarrayeff`` counts each step only once.
 * A summary over all jobs: the number of jobs in each state, the min/max and total CPU efficiency,

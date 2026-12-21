@@ -143,6 +143,11 @@ running=$(awk -F'|' '$1 !~ /\./ && $3 ~ /^RUNNING/ { print $2 }' <<< "$sacct_dat
 sstat_data=""
 sstat_fields=JobID,TRESUsageInTot,TRESUsageInMax,TRESUsageInAve,NTasks
 [ -n "$running" ] && sstat_data=$(sstat -a -P -n --noconvert -j "$running" -o $sstat_fields 2>/dev/null)
+# slurmd gives the statistics of running steps only to the job owner, root and SlurmUser (as in jobeff),
+# and refuses others with "Invalid user id": then a warning is printed in place of the sstat note.
+noaccess=0
+[[ -n $running && -z $sstat_data ]] &&
+	sstat -n -a -j "$running" -o JobID 2>&1 >/dev/null | grep -q "Invalid user id" && noaccess=1
 
 if [ $debug -eq 1 ]
 then
@@ -175,7 +180,7 @@ fi
 	[ -n "$squeue_data" ] && sed 's/^/squeue|/' <<< "$squeue_data"
 	echo "$sacct_data"
 	[ -n "$sstat_data" ] && sed 's/^/sstat|/' <<< "$sstat_data"
-} | awk -F'|' -v arrayid="$arrayid" -v have_sluid=$have_sluid -v have_submitline=$have_submitline -v fullname="$fullname" -v maxlines=$maxlines -v gpu_util_threshold=$gpu_util_threshold -v memper=$memper '
+} | awk -F'|' -v arrayid="$arrayid" -v have_sluid=$have_sluid -v have_submitline=$have_submitline -v fullname="$fullname" -v maxlines=$maxlines -v gpu_util_threshold=$gpu_util_threshold -v memper=$memper -v noaccess=$noaccess '
 	# The value of KEY in a TRES string such as "cpu=4,mem=40000M,node=1" (empty if absent).
 	function tres(key, str,   n, i, a) {
 		n = split(str, a, ",")
@@ -530,7 +535,10 @@ fi
 			notstarted = notstarted (notstarted ? ", " : "") arrayid "_" (r ~ /[-,%]/ ? "[" r "]" : r) " (" st ")"
 		}
 		if (notstarted) printf "%-19s %s\n", "Not started:", notstarted
-		if (nodata) {
+		if (nodata && noaccess) {
+			printf "%-19s %s\n", "Warning:", "You have no access to the usage of the " nodata " running job(s), shown as n/a:"
+			printf "%-19s %s\n", "", "only the job owner and the Slurm administrators can read it (with sstat)"
+		} else if (nodata) {
 			printf "%-19s %s\n", "Please note:", "sstat gave no data for " nodata " running job(s), shown as n/a"
 			printf "%-19s %s\n", "", "(sstat must contact slurmd on the compute nodes)"
 		}
