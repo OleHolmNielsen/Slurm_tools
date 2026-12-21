@@ -4,7 +4,7 @@
 # Only job reasons other than "Priority", "Resources" and "Dependency" are shown.
 # Any command options such as "-p partition" are added to the squeue command.
 # Reasons longer than the Reason column (sentences such as "Nodes required for job are DOWN, ...")
-# are printed as numbered notes below the table.
+# are printed as numbered notes below the table, with known transient warnings marked "(transient)".
 # Author: Ole.H.Nielsen@fysik.dtu.dk
 # Homepage: https://github.com/OleHolmNielsen/Slurm_tools/
 
@@ -31,6 +31,9 @@ fi
 
 cat $tempfile | awk -v reasonwidth=31 -v notewidth=100 '
 BEGIN {
+	# Reasons which are transient warnings of the scheduler, marked as such in the notes:
+	# "Insufficient resources in topology unit" (see https://support.schedmd.com/show_bug.cgi?id=25908)
+	transient["Insufficient resources in topology unit"]
 	# Collect partition information using the "showpartitions" script from this project
 	while (("showpartitions -n" | getline) > 0) {
 		p = $1	# Partition name
@@ -111,7 +114,7 @@ END {
 		if (length(reason) > reasonwidth) {
 			if (!(reason in note)) {
 				note[reason] = ++nnotes
-				notetext[nnotes] = reason
+				notetext[nnotes] = reason (reason in transient ? " (transient)" : "")
 			}
 			reason = "See note " note[reason]
 		}

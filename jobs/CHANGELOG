@@ -24,6 +24,9 @@ showjobreasons:
   Partition columns are those of the longest names. For jobs submitted to several partitions, the idle nodes
   and cores of all these partitions are shown (they were empty).
 
+* The reason "Insufficient resources in topology unit", which is a transient warning of the scheduler
+  (see https://support.schedmd.com/show_bug.cgi?id=25908), is marked "(transient)" in its note.
+
 Date: 20 December 2026
 ----------------------
 
