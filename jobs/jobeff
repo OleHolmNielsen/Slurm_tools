@@ -237,7 +237,8 @@ esac
 [ "${ncpus:-0}" -eq 0 ] && ncpus=1
 [ "${nnodes:-0}" -eq 0 ] && nnodes=1
 
-# Usage data of the job steps: step_usage [--noconvert] -o FIELDS
+# Usage data of the job steps: step_usage [--noconvert] -o JobID,FIELDS
+# The first field must be JobID, as sstat_steps selects the steps by it.
 # sacct has the data of steps that have ended. For a running job, sstat adds the
 # steps still running (sstat lists them by the raw job ID, also for array jobs).
 # The last array job to start has the ArrayJobID as its raw job ID, and for that ID sstat lists
@@ -407,7 +408,7 @@ then
 	field "GPU memory" "n/a ($gpus)"
 elif [[ $alloc == *gres/gpu* ]]
 then
-	usage=$(step_usage -o AllocTRES,NTasks,TRESUsageInMin,TRESUsageInMax,TRESUsageInAve)
+	usage=$(step_usage -o JobID,AllocTRES,NTasks,TRESUsageInMin,TRESUsageInMax,TRESUsageInAve | cut -d'|' -f2-)
 	min=$(cut -d'|' -f3 <<< "$usage") max=$(cut -d'|' -f4 <<< "$usage") ave=$(cut -d'|' -f5 <<< "$usage")
 	# Slurm's gres/gpuutil is measured per task: the sum of the utilization of the GPUs used by the task,
 	# so a task using 4 GPUs may show up to 400%. Normalize each step's values to the utilization per GPU
