@@ -4,6 +4,8 @@
 # and add a job efficiency report (CPU, memory, and GPU) in the mail body.
 # The report is made by the "jobeff" script, or for the summary mail of a whole job array
 # by the "jobarrayeff" script, which must be installed in /usr/local/bin.
+# Note: The "$recipient" must be quoted according to security fix in 26.05.7:
+#   Make smail pass the mail recipient to the mail program without shell word splitting or file name expansion. CVE-2026-142536.
 #
 # This script must be readable and executable by SlurmUser and is called as:
 #   <MailProg> -s "<subject>" <recipient>
